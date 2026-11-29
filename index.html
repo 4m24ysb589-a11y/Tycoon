@@ -628,6 +628,7 @@
       <button class="tab-btn" data-tab="fleet" onclick="switchTab('fleet')">🚛 Mi Flota (<span id="ui-fleet-count">0</span>)</button>
       <button class="tab-btn" data-tab="dealer" onclick="switchTab('dealer')">🏪 Concesionario (26)</button>
       <button class="tab-btn" data-tab="achievements" onclick="switchTab('achievements')">🏆 Logros</button>
+      <button class="tab-btn" data-tab="cheats" onclick="switchTab('cheats')">🕹️ Trucos</button>
     </nav>
 
     <main class="content">
@@ -736,6 +737,22 @@
       <section id="tab-achievements" class="view-section">
         <div id="achievements-list" class="grid-cards"></div>
       </section>
+
+      <!-- VISTA TRUCOS -->
+      <section id="tab-cheats" class="view-section">
+        <div class="card" style="max-width:520px;">
+          <h3>🕹️ Consola de Trucos</h3>
+          <p style="font-size:13px; color:var(--muted); margin-top:0;">
+            Escribe la palabra clave <strong>money</strong> y pulsa <strong>Activar truco</strong> para sumar <strong>+1.000 €</strong> a la caja de tu empresa.
+          </p>
+          <div class="form-group">
+            <label for="cheat-code-input">Código de truco</label>
+            <input type="text" id="cheat-code-input" placeholder="Escribe money..." onkeydown="if(event.key==='Enter'){applyCheatCode();}" />
+          </div>
+          <button class="btn btn-primary" onclick="applyCheatCode()">Activar truco</button>
+          <div id="cheat-log" style="margin-top:12px; font-size:12px; color:#34d399;"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -747,9 +764,10 @@
   <div class="toast-container" id="toast-container"></div>
 
   <script>
-    const APP_VERSION = "0.5.0";
+    const APP_VERSION = "0.6.0";
     const SAVE_KEY = "iberia_eurocargo_tycoon_save_v1";
-    const SAVE_SCHEMA_VERSION = 5;
+    const SAVE_SCHEMA_VERSION = 6;
+    const TURNAROUND_BUFFER_MINS = 25; // Margen mínimo entre tareas encadenadas de un vehículo
 
     // 33 Ciudades: 14 de España + 19 de Europa
     const CITIES = [
@@ -792,7 +810,6 @@
       { id: "WAW", name: "Varsovia", country: "Polonia", region: "EU", x: 765, y: 275, fuelPrice: 1.52 }
     ];
 
-    // Conexiones visuales del mapa esquemático
     const CONNECTIONS = [
       ["MAD","VLL"],["MAD","ZAZ"],["MAD","VLC"],["MAD","ODB"],["MAD","BIO"],["MAD","LIS"],
       ["VLL","VGO"],["VLL","LCG"],["VLL","BIO"],["VLL","OPO"],["OPO","LIS"],["VGO","OPO"],
@@ -805,7 +822,6 @@
       ["MUC","VIE"],["MUC","PRG"],["PRG","BER"],["PRG","VIE"],["BER","WAW"],["PRG","WAW"]
     ];
 
-    // 26 Vehículos en 6 categorías
     const VEHICLE_MODELS = [
       // Furgoneta Pequeña (4)
       { id: "fp1", category: "Furgoneta Pequeña", name: "Valenti Urbano 100", price: 19500, pallets: 3, speed: 95, maxRange: 300, tank: 55, consumption: 6.2 },
@@ -881,7 +897,7 @@
     let dragStart = { x: 0, y: 0 };
     let lastPinchDist = 0;
 
-    // Helpers
+    // Helpers de tiempo y formato
     function getCity(id) {
       return CITIES.find(c => c.id === id);
     }
@@ -891,11 +907,15 @@
     }
 
     function calcDistanceKm(c1, c2) {
-      if (c1.id === c2.id) return Math.floor(25 + Math.random() * 45); // Reparto local urbano (25-70 km/día)
+      if (c1.id === c2.id) return 38;
       const dx = c1.x - c2.x;
       const dy = c1.y - c2.y;
       const raw = Math.hypot(dx, dy) * 4.35;
       return Math.max(85, Math.round(raw));
+    }
+
+    function estimateTravelMinutes(distanceKm, speedKmh) {
+      return Math.max(25, Math.round((distanceKm / Math.max(40, speedKmh)) * 60));
     }
 
     function formatMoney(n) {
@@ -903,11 +923,21 @@
     }
 
     function formatGameDate(totalMinutes) {
-      const day = Math.floor(totalMinutes / 1440) + 1;
-      const rem = Math.floor(totalMinutes % 1440);
+      const safeMins = Math.max(0, Number(totalMinutes) || 0);
+      const day = Math.floor(safeMins / 1440) + 1;
+      const rem = Math.floor(safeMins % 1440);
       const hh = String(Math.floor(rem / 60)).padStart(2, "0");
       const mm = String(rem % 60).padStart(2, "0");
-      return { day, text: `Día ${day} · ${hh}:${mm}` };
+      return { day, hh, mm, timeStr: `${hh}:${mm}`, text: `Día ${day} · ${hh}:${mm}` };
+    }
+
+    function formatDuration(mins) {
+      const m = Math.max(1, Math.round(mins));
+      const h = Math.floor(m / 60);
+      const rem = m % 60;
+      if (h === 0) return `${rem} min`;
+      if (rem === 0) return `${h} h`;
+      return `${h} h ${rem} min`;
     }
 
     function showToast(msg, borderColor = "var(--accent)") {
@@ -924,17 +954,22 @@
     function initSetupUI() {
       const esCities = CITIES.filter(c => c.region === "ES");
       const citySel = document.getElementById("start-city");
-      citySel.innerHTML = esCities.map(c => `<option value="${c.id}">${c.name} (${c.country})</option>`).join("");
+      if (citySel) {
+        citySel.innerHTML = esCities.map(c => `<option value="${c.id}">${c.name} (${c.country})</option>`).join("");
+      }
 
       const starterVehicles = VEHICLE_MODELS.filter(v => v.price <= 35000);
       const vehSel = document.getElementById("start-vehicle");
-      vehSel.innerHTML = starterVehicles.map(v =>
-        `<option value="${v.id}">${v.name} — ${v.category} (${v.pallets} palés) · ${formatMoney(v.price)}</option>`
-      ).join("");
+      if (vehSel) {
+        vehSel.innerHTML = starterVehicles.map(v =>
+          `<option value="${v.id}">${v.name} — ${v.category} (${v.pallets} palés) · ${formatMoney(v.price)}</option>`
+        ).join("");
+      }
 
       const existing = loadRawSave();
-      if (existing) {
-        document.getElementById("btn-continue-saved").style.display = "inline-flex";
+      const btnCont = document.getElementById("btn-continue-saved");
+      if (existing && btnCont) {
+        btnCont.style.display = "inline-flex";
       }
     }
 
@@ -955,7 +990,8 @@
         cityId: cityId,
         status: "idle", // 'idle' | 'transit' | 'empty_transit' | 'contract' | 'broken'
         job: null,
-        contractId: null
+        contractId: null,
+        schedule: [] // Agenda de tareas encadenadas con fecha/hora de salida y llegada
       };
     }
 
@@ -981,6 +1017,7 @@
         activeContracts: [],
         lastRefreshRealMs: 0,
         claimedAchievements: [],
+        cheatHistory: [],
         stats: {
           deliveries: 0,
           contractsSigned: 0,
@@ -1001,6 +1038,9 @@
       if (loaded) {
         state = loaded;
         selectedCityId = state.hqCityId || "MAD";
+        if (!state.marketRoutes || state.marketRoutes.length === 0) {
+          generateAllMarketRoutes(true);
+        }
         enterGame();
         showToast("Partida cargada correctamente.", "var(--green)");
       }
@@ -1019,19 +1059,25 @@
       renderAll();
     }
 
-    // Generación garantizada de rutas:
-    // - Locales: dentro de cada ciudad (empresas/paquetería), programadas y especiales
-    // - Nacionales: SIEMPRE rutas desde todos los puntos de España hasta otro punto de España y viceversa
-    // - Internacionales: corredores europeos programados y especiales
+    // Generación de rutas con fecha y hora exactas para encadenar múltiples rutas en un mismo día
     function generateAllMarketRoutes(force = false) {
       const routes = [];
-      const currentDay = Math.floor(state.gameMinutes / 1440) + 1;
+      const baseMins = Math.floor(state.gameMinutes);
+      const currentDay = Math.floor(baseMins / 1440) + 1;
       const esCities = CITIES.filter(c => c.region === "ES");
       const euCities = CITIES.filter(c => c.region === "EU");
 
-      // 1. LOCALES (en todas las ciudades de España y Europa: programadas + especiales)
-      CITIES.forEach(city => {
-        // 2 rutas locales programadas por ciudad
+      // Franjas horarias del día para facilitar combinar rutas de mañana, tarde y noche
+      const departureSlots = [
+        { offsetMins: 60, label: "Mañana" },
+        { offsetMins: 180, label: "Media mañana" },
+        { offsetMins: 330, label: "Mediodía" },
+        { offsetMins: 480, label: "Tarde" },
+        { offsetMins: 660, label: "Vespertina" }
+      ];
+
+      // 1. LOCALES (en todas las ciudades: programadas con horario diario + especiales con hora de salida/llegada)
+      CITIES.forEach((city, cIdx) => {
         for (let i = 0; i < 2; i++) {
           const client = LOCAL_CLIENTS[(city.name.length + i * 3) % LOCAL_CLIENTS.length];
           const pallets = i === 0 ? 3 : 6;
@@ -1041,8 +1087,15 @@
           const totalPay = dailyPay * durationDays;
           const penalty = Math.round(dailyPay * 2.2);
 
+          // Ventana horaria diaria (ej. 07:00-09:30 o 14:30-17:00)
+          const departMinOfDay = i === 0 ? (7 * 60 + (cIdx % 3) * 30) : (14 * 60 + (cIdx % 3) * 30);
+          const legMins = 120; // 2h de reparto urbano
+          const arriveMinOfDay = departMinOfDay + legMins;
+          const startMinute = Math.max(baseMins + 15, (currentDay - 1) * 1440 + departMinOfDay);
+          const endMinute = startMinute + durationDays * 1440;
+
           routes.push({
-            id: `loc_prog_${city.id}_${i}_${Date.now()}`,
+            id: `loc_prog_${city.id}_${i}_${Date.now()}_${Math.random().toString(36).slice(2,5)}`,
             scope: "local",
             type: "scheduled",
             originId: city.id,
@@ -1052,6 +1105,11 @@
             cargo: `Reparto urbano · ${client}`,
             startDay: currentDay,
             endDay: currentDay + durationDays,
+            startMinute,
+            endMinute,
+            departMinOfDay,
+            arriveMinOfDay,
+            legMins,
             durationDays,
             dailyPay,
             totalPay,
@@ -1059,15 +1117,19 @@
           });
         }
 
-        // 2 portes locales especiales por ciudad
+        // 2 portes locales especiales por ciudad con salida y llegada exactas hoy
         for (let i = 0; i < 2; i++) {
           const client = LOCAL_CLIENTS[(city.name.length + i * 5 + 1) % LOCAL_CLIENTS.length];
           const pallets = i === 0 ? 3 : 8;
           const km = 28 + i * 22;
           const pay = Math.round(145 + pallets * 28 + km * 1.8);
+          const slot = departureSlots[(cIdx + i * 2) % departureSlots.length];
+          const departMinute = baseMins + slot.offsetMins;
+          const travelMins = estimateTravelMinutes(km, 95);
+          const arriveMinute = departMinute + travelMins;
 
           routes.push({
-            id: `loc_esp_${city.id}_${i}_${Date.now()}`,
+            id: `loc_esp_${city.id}_${i}_${Date.now()}_${Math.random().toString(36).slice(2,5)}`,
             scope: "local",
             type: "special",
             originId: city.id,
@@ -1075,25 +1137,32 @@
             distanceKm: km,
             pallets,
             cargo: `Urgente local · ${client}`,
-            pay
+            pay,
+            departMinute,
+            arriveMinute,
+            travelMins
           });
         }
       });
 
-      // 2. NACIONALES (Garantizando ida y vuelta desde cada punto de España hacia múltiples puntos de España)
+      // 2. NACIONALES (Ida y vuelta garantizada desde todos los puntos de España a otros puntos de España)
       esCities.forEach((orig, idx) => {
-        // Garantizar conexiones bidireccionales cubriendo todas las ciudades españolas
         for (let step = 1; step <= 4; step++) {
           const dest = esCities[(idx + step * 3) % esCities.length];
           if (orig.id === dest.id) continue;
           const dist = calcDistanceKm(orig, dest);
+          const estMins = estimateTravelMinutes(dist, 90);
 
           // Ruta Nacional Programada (ida)
           const palletsP = dist < 350 ? 5 : (dist < 650 ? 14 : 20);
           const durationDays = 6 + ((idx + step) % 9);
           const dailyPay = Math.round(240 + dist * 0.68 + palletsP * 14);
+          const depMod = ((6 + ((idx * 2 + step) % 11)) * 60);
+          const startMinute = Math.max(baseMins + 20, (currentDay - 1) * 1440 + depMod);
+          const endMinute = startMinute + durationDays * 1440;
+
           routes.push({
-            id: `nat_prog_${orig.id}_${dest.id}_${step}_${Date.now()}`,
+            id: `nat_prog_${orig.id}_${dest.id}_${step}_${Date.now()}_${Math.random().toString(36).slice(2,5)}`,
             scope: "national",
             type: "scheduled",
             originId: orig.id,
@@ -1103,15 +1172,22 @@
             cargo: CARGO_TYPES[(idx + step) % CARGO_TYPES.length],
             startDay: currentDay,
             endDay: currentDay + durationDays,
+            startMinute,
+            endMinute,
+            departMinOfDay: depMod,
+            arriveMinOfDay: (depMod + estMins) % 1440,
+            legMins: estMins,
             durationDays,
             dailyPay,
             totalPay: dailyPay * durationDays,
             penalty: Math.round(dailyPay * 2.5)
           });
 
-          // Ruta Nacional Programada (vuelta garantizada)
+          // Ruta Nacional Programada (vuelta garantizada con otro horario para encadenar)
+          const depModRet = ((10 + ((idx + step * 2) % 10)) * 60);
+          const startMinuteRet = Math.max(baseMins + 30, (currentDay - 1) * 1440 + depModRet);
           routes.push({
-            id: `nat_prog_ret_${dest.id}_${orig.id}_${step}_${Date.now()}`,
+            id: `nat_prog_ret_${dest.id}_${orig.id}_${step}_${Date.now()}_${Math.random().toString(36).slice(2,5)}`,
             scope: "national",
             type: "scheduled",
             originId: dest.id,
@@ -1121,18 +1197,27 @@
             cargo: CARGO_TYPES[(idx + step + 2) % CARGO_TYPES.length],
             startDay: currentDay,
             endDay: currentDay + durationDays,
+            startMinute: startMinuteRet,
+            endMinute: startMinuteRet + durationDays * 1440,
+            departMinOfDay: depModRet,
+            arriveMinOfDay: (depModRet + estMins) % 1440,
+            legMins: estMins,
             durationDays,
             dailyPay,
             totalPay: dailyPay * durationDays,
             penalty: Math.round(dailyPay * 2.5)
           });
 
-          // Transporte Especial Nacional (ida y vuelta)
+          // Transporte Especial Nacional (ida y vuelta) con hora exacta de salida y llegada
           const palletsE = dist < 320 ? 4 : (dist < 600 ? 8 : 24);
           const payE = Math.round(260 + dist * 1.15 + palletsE * 22);
+          const slot1 = departureSlots[(idx + step) % departureSlots.length];
+          const slot2 = departureSlots[(idx + step + 2) % departureSlots.length];
+          const dep1 = baseMins + slot1.offsetMins;
+          const dep2 = baseMins + slot2.offsetMins;
 
           routes.push({
-            id: `nat_esp_${orig.id}_${dest.id}_${step}_${Date.now()}`,
+            id: `nat_esp_${orig.id}_${dest.id}_${step}_${Date.now()}_${Math.random().toString(36).slice(2,5)}`,
             scope: "national",
             type: "special",
             originId: orig.id,
@@ -1140,11 +1225,14 @@
             distanceKm: dist,
             pallets: palletsE,
             cargo: `Especial · ${CARGO_TYPES[(idx + step + 1) % CARGO_TYPES.length]}`,
-            pay: payE
+            pay: payE,
+            departMinute: dep1,
+            arriveMinute: dep1 + estMins,
+            travelMins: estMins
           });
 
           routes.push({
-            id: `nat_esp_ret_${dest.id}_${orig.id}_${step}_${Date.now()}`,
+            id: `nat_esp_ret_${dest.id}_${orig.id}_${step}_${Date.now()}_${Math.random().toString(36).slice(2,5)}`,
             scope: "national",
             type: "special",
             originId: dest.id,
@@ -1152,24 +1240,29 @@
             distanceKm: dist,
             pallets: palletsE,
             cargo: `Especial · ${CARGO_TYPES[(idx + step + 3) % CARGO_TYPES.length]}`,
-            pay: payE
+            pay: payE,
+            departMinute: dep2,
+            arriveMinute: dep2 + estMins,
+            travelMins: estMins
           });
         }
       });
 
-      // 3. INTERNACIONALES (España <-> Europa y entre grandes hubs europeos)
+      // 3. INTERNACIONALES (España <-> Europa)
       const hubsES = esCities.slice(0, 8);
       hubsES.forEach((orig, idx) => {
         for (let k = 0; k < 3; k++) {
           const dest = euCities[(idx * 2 + k * 5) % euCities.length];
           const dist = calcDistanceKm(orig, dest);
+          const estMins = estimateTravelMinutes(dist, 85);
           const palletsP = dist < 1100 ? 14 : 30;
           const durationDays = 8 + ((idx + k) % 10);
           const dailyPay = Math.round(480 + dist * 0.72 + palletsP * 18);
+          const depMod = ((6 + ((idx + k * 3) % 12)) * 60);
+          const startMinute = Math.max(baseMins + 25, (currentDay - 1) * 1440 + depMod);
 
-          // Programada ES -> EU y EU -> ES
           routes.push({
-            id: `int_prog_${orig.id}_${dest.id}_${k}_${Date.now()}`,
+            id: `int_prog_${orig.id}_${dest.id}_${k}_${Date.now()}_${Math.random().toString(36).slice(2,5)}`,
             scope: "international",
             type: "scheduled",
             originId: orig.id,
@@ -1179,14 +1272,21 @@
             cargo: `Corredor Intl · ${CARGO_TYPES[(idx + k) % CARGO_TYPES.length]}`,
             startDay: currentDay,
             endDay: currentDay + durationDays,
+            startMinute,
+            endMinute: startMinute + durationDays * 1440,
+            departMinOfDay: depMod,
+            arriveMinOfDay: (depMod + estMins) % 1440,
+            legMins: estMins,
             durationDays,
             dailyPay,
             totalPay: dailyPay * durationDays,
             penalty: Math.round(dailyPay * 3)
           });
 
+          const depModRet = ((9 + ((idx * 2 + k) % 11)) * 60);
+          const startMinuteRet = Math.max(baseMins + 35, (currentDay - 1) * 1440 + depModRet);
           routes.push({
-            id: `int_prog_ret_${dest.id}_${orig.id}_${k}_${Date.now()}`,
+            id: `int_prog_ret_${dest.id}_${orig.id}_${k}_${Date.now()}_${Math.random().toString(36).slice(2,5)}`,
             scope: "international",
             type: "scheduled",
             originId: dest.id,
@@ -1196,16 +1296,23 @@
             cargo: `Importación · ${CARGO_TYPES[(idx + k + 1) % CARGO_TYPES.length]}`,
             startDay: currentDay,
             endDay: currentDay + durationDays,
+            startMinute: startMinuteRet,
+            endMinute: startMinuteRet + durationDays * 1440,
+            departMinOfDay: depModRet,
+            arriveMinOfDay: (depModRet + estMins) % 1440,
+            legMins: estMins,
             durationDays,
             dailyPay,
             totalPay: dailyPay * durationDays,
             penalty: Math.round(dailyPay * 3)
           });
 
-          // Transporte Especial Internacional
           const payE = Math.round(650 + dist * 1.35 + palletsP * 26);
+          const slot = departureSlots[(idx + k) % departureSlots.length];
+          const depEsp = baseMins + slot.offsetMins;
+
           routes.push({
-            id: `int_esp_${orig.id}_${dest.id}_${k}_${Date.now()}`,
+            id: `int_esp_${orig.id}_${dest.id}_${k}_${Date.now()}_${Math.random().toString(36).slice(2,5)}`,
             scope: "international",
             type: "special",
             originId: orig.id,
@@ -1213,7 +1320,10 @@
             distanceKm: dist,
             pallets: palletsP,
             cargo: `Carga Especial Intl · ${CARGO_TYPES[(idx + k + 2) % CARGO_TYPES.length]}`,
-            pay: payE
+            pay: payE,
+            departMinute: depEsp,
+            arriveMinute: depEsp + estMins,
+            travelMins: estMins
           });
         }
       });
@@ -1319,63 +1429,164 @@
       }
     }
 
-    // Asignación de rutas
+    // Cálculo de disponibilidad horaria y encadenamiento en agenda del vehículo
+    function getVehiclePlannedTimeline(veh) {
+      const items = [];
+      if (veh.job) {
+        const startM = state.gameMinutes - (veh.job.elapsedMins || 0);
+        const endM = startM + (veh.job.totalMins || 60);
+        items.push({
+          id: veh.job.taskId || "active_job",
+          kind: veh.job.kind,
+          title: veh.job.title,
+          originId: veh.job.originId,
+          destId: veh.job.destId,
+          startMinute: startM,
+          endMinute: endM,
+          activeNow: true
+        });
+      }
+      if (Array.isArray(veh.schedule)) {
+        veh.schedule.forEach(s => {
+          items.push(Object.assign({}, s, { activeNow: false }));
+        });
+      }
+      return items.sort((a, b) => a.startMinute - b.startMinute);
+    }
+
+    function getVehicleContextAtTime(veh, targetStartMin) {
+      // Determina dónde estará el vehículo a targetStartMin y si hay solapamiento
+      const timeline = getVehiclePlannedTimeline(veh);
+      let projectedCity = veh.cityId;
+      let latestEndBefore = -Infinity;
+
+      for (const item of timeline) {
+        // Comprobamos solapamiento incluyendo margen de carga/descarga
+        const overlap =
+          (targetStartMin < item.endMinute + TURNAROUND_BUFFER_MINS) &&
+          (targetStartMin + 60 > item.startMinute - TURNAROUND_BUFFER_MINS);
+
+        if (item.endMinute <= targetStartMin) {
+          projectedCity = item.destId;
+          if (item.endMinute > latestEndBefore) latestEndBefore = item.endMinute;
+        } else if (overlap) {
+          return {
+            ok: false,
+            reason: `Solapa con "${item.title}" (${formatGameDate(item.startMinute).text} → ${formatGameDate(item.endMinute).text})`
+          };
+        }
+      }
+
+      const gapOk = (latestEndBefore === -Infinity) || (targetStartMin >= latestEndBefore + TURNAROUND_BUFFER_MINS);
+      if (!gapOk) {
+        return {
+          ok: false,
+          reason: `Falta margen de maniobra (mín. ${TURNAROUND_BUFFER_MINS} min tras ${formatGameDate(latestEndBefore).timeStr})`
+        };
+      }
+
+      return { ok: true, projectedCity };
+    }
+
+    function computeRouteWindowForVehicle(route, veh) {
+      const travelMins = route.type === "special"
+        ? estimateTravelMinutes(route.distanceKm, veh.speed)
+        : (route.legMins || estimateTravelMinutes(route.distanceKm, veh.speed));
+
+      let startMinute;
+      if (route.type === "special") {
+        // Si la hora programada ya pasó o es inminente, permite salir desde ahora + 10m o en su hora programada
+        startMinute = Math.max(Math.floor(state.gameMinutes) + 5, route.departMinute || Math.floor(state.gameMinutes) + 10);
+      } else {
+        startMinute = Math.max(Math.floor(state.gameMinutes) + 5, route.startMinute || Math.floor(state.gameMinutes) + 15);
+      }
+
+      return {
+        startMinute,
+        endMinute: startMinute + travelMins,
+        travelMins
+      };
+    }
+
+    // Modal de asignación con fecha/hora de salida y llegada + encadenamiento en el mismo día
     function openAssignModal(routeId) {
       const route = state.marketRoutes.find(r => r.id === routeId);
       if (!route) return;
-
-      const eligible = state.fleet.filter(v =>
-        v.status === "idle" &&
-        v.cityId === route.originId &&
-        v.pallets >= route.pallets &&
-        v.maxRange >= route.distanceKm &&
-        v.condition > 15
-      );
 
       const orig = getCity(route.originId);
       const dest = getCity(route.destId);
 
       let html = `
-        <h3 style="margin-top:0; color:var(--accent);">Asignar vehículo</h3>
+        <h3 style="margin-top:0; color:var(--accent);">Programar y asignar ruta</h3>
         <p style="font-size:13px; color:#cbd5e1;">
           <strong>${route.cargo}</strong><br/>
-          Ruta: ${orig.name} → ${dest.name} (${route.distanceKm} km · ${route.pallets} palés)
+          Ruta: <strong>${orig.name} → ${dest.name}</strong> (${route.distanceKm} km · Req: <strong>${route.pallets} palés</strong>)
         </p>
       `;
 
       if (route.type === "scheduled") {
+        const winSample = computeRouteWindowForVehicle(route, { speed: 90 });
         html += `
           <div style="background:var(--panel-2); padding:10px; border-radius:10px; font-size:12px; margin-bottom:12px; border:1px solid var(--border);">
-            📅 Vigencia: <strong>Día ${route.startDay} al Día ${route.endDay}</strong> (${route.durationDays} días)<br/>
+            📅 Vigencia contrato: <strong>${formatGameDate(route.startMinute).text}</strong> hasta <strong>${formatGameDate(route.endMinute).text}</strong> (${route.durationDays} días)<br/>
+            🕒 Salida diaria: <strong>${formatGameDate(route.departMinOfDay).timeStr}</strong> · Llegada estimada: <strong>${formatGameDate(winSample.endMinute).timeStr}</strong> (${formatDuration(winSample.travelMins)})<br/>
             💶 Pago diario: <strong style="color:#34d399;">${formatMoney(route.dailyPay)}/día</strong> (Total: ${formatMoney(route.totalPay)})<br/>
             ⚠️ Cláusula de ruptura anticipada: <strong style="color:#f87171;">${formatMoney(route.penalty)}</strong>
           </div>
         `;
+      } else {
+        const winSample = computeRouteWindowForVehicle(route, { speed: 95 });
+        html += `
+          <div style="background:var(--panel-2); padding:10px; border-radius:10px; font-size:12px; margin-bottom:12px; border:1px solid var(--border);">
+            🕒 Salida prevista: <strong>${formatGameDate(winSample.startMinute).text}</strong><br/>
+            🏁 Llegada estimada: <strong>${formatGameDate(winSample.endMinute).text}</strong> (Duración: <strong>${formatDuration(winSample.travelMins)}</strong>)<br/>
+            💶 Pago al completar: <strong style="color:#34d399;">${formatMoney(route.pay)}</strong>
+          </div>
+        `;
       }
 
-      if (eligible.length === 0) {
+      const candidateVehicles = state.fleet.filter(v =>
+        v.status !== "broken" &&
+        v.pallets >= route.pallets &&
+        v.maxRange >= route.distanceKm &&
+        v.condition > 15
+      );
+
+      if (candidateVehicles.length === 0) {
         html += `
           <p style="color:#fca5a5; font-size:13px;">
-            No tienes ningún vehículo libre en <strong>${orig.name}</strong> con capacidad ≥ ${route.pallets} palés, alcance ≥ ${route.distanceKm} km y estado mecánico > 15%.
-          </p>
-          <p style="color:var(--muted); font-size:12px;">
-            Consejo: Puedes enviar un vehículo libre en vacío hacia ${orig.name} desde la pestaña "Mi Flota" o comprar uno nuevo en el concesionario.
+            No tienes ningún vehículo con capacidad ≥ ${route.pallets} palés, alcance ≥ ${route.distanceKm} km y estado mecánico > 15%.
           </p>
         `;
       } else {
         html += `<div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">`;
-        eligible.forEach(v => {
+        candidateVehicles.forEach(v => {
+          const win = computeRouteWindowForVehicle(route, v);
+          const ctxTime = getVehicleContextAtTime(v, win.startMinute);
+          const cityAtStart = ctxTime.ok ? ctxTime.projectedCity : v.cityId;
+          const rightCity = cityAtStart === route.originId;
           const fuelNeeded = (route.distanceKm / 100) * v.consumption;
           const enoughFuel = v.fuel >= fuelNeeded;
+          const canAssign = ctxTime.ok && rightCity && enoughFuel;
+
+          let issues = [];
+          if (!ctxTime.ok) issues.push(`<span style='color:#f87171;'>${ctxTime.reason}</span>`);
+          if (!rightCity) issues.push(`<span style='color:#fbbf24;'>Estará en ${getCity(cityAtStart).name} a esa hora (requiere ${orig.name})</span>`);
+          if (!enoughFuel) issues.push(`<span style='color:#f87171;'>Combustible bajo (${Math.round(v.fuel)}/${v.tank} L)</span>`);
+
           html += `
-            <div style="background:var(--panel-2); border:1px solid var(--border); padding:10px; border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <div style="font-size:12px;">
-                <strong>${v.name}</strong> (${v.pallets} palés)<br/>
-                Combustible: ${Math.round(v.fuel)}/${v.tank} L ${enoughFuel ? "" : "<span style='color:#f87171;'>(Bajo: reposta antes)</span>"} · Estado: ${Math.round(v.condition)}%
+            <div style="background:var(--panel-2); border:1px solid var(--border); padding:10px; border-radius:10px; display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div style="font-size:12px;">
+                  <strong>${v.name}</strong> (${v.pallets} palés · ${v.speed} km/h)<br/>
+                  🕒 Tramo: <strong>${formatGameDate(win.startMinute).text} → ${formatGameDate(win.endMinute).text}</strong><br/>
+                  ⛽ ${Math.round(v.fuel)}/${v.tank} L · 🛠️ ${Math.round(v.condition)}%
+                </div>
+                <button class="btn btn-primary btn-sm" ${canAssign ? "" : "disabled"} onclick="confirmAssignRoute('${route.id}', '${v.uid}')">
+                  ${win.startMinute <= state.gameMinutes + 10 ? "Asignar ya" : "Agendar"}
+                </button>
               </div>
-              <button class="btn btn-primary btn-sm" ${enoughFuel ? "" : "disabled"} onclick="confirmAssignRoute('${route.id}', '${v.uid}')">
-                Asignar
-              </button>
+              ${issues.length ? `<div style="font-size:11px; line-height:1.4;">${issues.join(" · ")}</div>` : `<div style="font-size:11px; color:#34d399;">✓ Disponible en ${orig.name} sin conflictos horarios</div>`}
             </div>
           `;
         });
@@ -1393,13 +1604,24 @@
       if (rIdx === -1 || !veh) return;
 
       const route = state.marketRoutes[rIdx];
+      const win = computeRouteWindowForVehicle(route, veh);
+      const ctxTime = getVehicleContextAtTime(veh, win.startMinute);
+
+      if (!ctxTime.ok) {
+        showToast("No se puede asignar: " + ctxTime.reason, "var(--red)");
+        return;
+      }
+      if (ctxTime.projectedCity !== route.originId) {
+        showToast(`El vehículo estará en ${getCity(ctxTime.projectedCity).name}, no en ${getCity(route.originId).name}.`, "var(--red)");
+        return;
+      }
+
       state.marketRoutes.splice(rIdx, 1);
 
       if (route.type === "special") {
-        const travelHours = Math.max(1, route.distanceKm / veh.speed);
-        const totalMins = Math.round(travelHours * 60);
-        veh.status = "transit";
-        veh.job = {
+        const taskId = "task_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
+        const taskObj = {
+          id: taskId,
           kind: "special",
           title: route.cargo,
           originId: route.originId,
@@ -1407,12 +1629,24 @@
           distanceKm: route.distanceKm,
           pay: route.pay,
           scope: route.scope,
-          elapsedMins: 0,
-          totalMins
+          startMinute: win.startMinute,
+          endMinute: win.endMinute,
+          totalMins: win.travelMins,
+          elapsedMins: 0
         };
-        showToast(`${veh.name} ha salido con porte especial hacia ${getCity(route.destId).name}.`, "var(--green)");
+
+        if (win.startMinute <= state.gameMinutes + 5 && veh.status === "idle") {
+          veh.status = "transit";
+          veh.job = taskObj;
+          showToast(`${veh.name} salió hacia ${getCity(route.destId).name} (llegada ${formatGameDate(win.endMinute).text}).`, "var(--green)");
+        } else {
+          veh.schedule = veh.schedule || [];
+          veh.schedule.push(taskObj);
+          veh.schedule.sort((a, b) => a.startMinute - b.startMinute);
+          showToast(`Agendado porte especial para ${formatGameDate(win.startMinute).text} → ${formatGameDate(win.endMinute).text}.`, "var(--blue)");
+        }
       } else {
-        // Ruta programada
+        // Ruta programada con fecha y hora de inicio/fin
         const currentDay = Math.floor(state.gameMinutes / 1440) + 1;
         const contract = {
           id: "ctr_" + Date.now(),
@@ -1425,6 +1659,10 @@
           pallets: route.pallets,
           startDay: currentDay,
           endDay: currentDay + route.durationDays,
+          startMinute: win.startMinute,
+          endMinute: win.startMinute + route.durationDays * 1440,
+          departMinOfDay: route.departMinOfDay,
+          legMins: win.travelMins,
           durationDays: route.durationDays,
           dailyPay: route.dailyPay,
           totalPay: route.totalPay,
@@ -1434,14 +1672,25 @@
         };
         state.activeContracts.push(contract);
         state.stats.contractsSigned++;
-        veh.status = "contract";
+        if (veh.status === "idle") {
+          veh.status = "contract";
+        }
         veh.contractId = contract.id;
-        showToast(`Contrato programado firmado: ${formatMoney(contract.dailyPay)}/día.`, "var(--purple)");
+        showToast(`Contrato programado firmado (${formatGameDate(contract.startMinute).text} · ${formatMoney(contract.dailyPay)}/día).`, "var(--purple)");
       }
 
       closeModal();
       saveGame();
       renderAll();
+    }
+
+    function cancelScheduledTask(vehicleUid, taskId) {
+      const veh = state.fleet.find(v => v.uid === vehicleUid);
+      if (!veh || !Array.isArray(veh.schedule)) return;
+      veh.schedule = veh.schedule.filter(t => t.id !== taskId);
+      saveGame();
+      renderAll();
+      showToast("Tarea agendada cancelada.");
     }
 
     function cancelScheduledContract(contractId) {
@@ -1457,9 +1706,8 @@
       state.money -= ctr.penalty;
       const veh = state.fleet.find(v => v.uid === ctr.vehicleUid);
       if (veh) {
-        veh.status = "idle";
         veh.contractId = null;
-        veh.cityId = ctr.originId;
+        if (veh.status === "contract") veh.status = "idle";
       }
       state.activeContracts.splice(idx, 1);
       saveGame();
@@ -1470,7 +1718,7 @@
     // Repostaje y Taller manuales
     function refuelVehicle(uid) {
       const v = state.fleet.find(x => x.uid === uid);
-      if (!v || (v.status !== "idle" && v.status !== "contract")) return;
+      if (!v || v.status === "transit" || v.status === "empty_transit") return;
       const city = getCity(v.cityId);
       const litersNeeded = Math.max(0, v.tank - v.fuel);
       if (litersNeeded < 1) {
@@ -1528,7 +1776,8 @@
           <select id="empty-dest-select">
             ${reachable.map(c => {
               const d = calcDistanceKm(orig, c);
-              return `<option value="${c.id}">${c.name} (${c.country}) — ${d} km</option>`;
+              const mins = estimateTravelMinutes(d, v.speed);
+              return `<option value="${c.id}">${c.name} (${c.country}) — ${d} km (${formatDuration(mins)})</option>`;
             }).join("")}
           </select>
         </div>
@@ -1555,21 +1804,25 @@
         return;
       }
 
-      const totalMins = Math.max(15, Math.round((dist / v.speed) * 60));
+      const startMinute = Math.floor(state.gameMinutes);
+      const totalMins = estimateTravelMinutes(dist, v.speed);
       v.status = "empty_transit";
       v.job = {
+        id: "empty_" + Date.now(),
         kind: "empty",
         title: `Traslado en vacío a ${dest.name}`,
         originId: orig.id,
         destId: dest.id,
         distanceKm: dist,
+        startMinute,
+        endMinute: startMinute + totalMins,
         elapsedMins: 0,
         totalMins
       };
       closeModal();
       saveGame();
       renderAll();
-      showToast(`${v.name} en ruta hacia ${dest.name}.`);
+      showToast(`${v.name} en ruta hacia ${dest.name} (llegada ${formatGameDate(startMinute + totalMins).text}).`);
     }
 
     function buyVehicle(modelId) {
@@ -1591,7 +1844,36 @@
       document.getElementById("action-modal").style.display = "none";
     }
 
-    // Bucle de simulación: En x1, 1 minuto real = 1 hora de juego (1 segundo real = 1 minuto de juego)
+    // Trucos: palabra clave "money" suma +1.000 €
+    function applyCheatCode() {
+      const input = document.getElementById("cheat-code-input");
+      if (!input || !state) return;
+      const code = input.value.trim().toLowerCase();
+      if (code === "money") {
+        state.money += 1000;
+        state.cheatHistory = state.cheatHistory || [];
+        state.cheatHistory.push(`${formatGameDate(state.gameMinutes).text}: +1.000 €`);
+        input.value = "";
+        saveGame();
+        renderAll();
+        showToast("🕹️ Truco activado: +1.000 € añadidos a tu empresa.", "var(--green)");
+      } else {
+        showToast("Código no válido. Escribe 'money' para sumar 1.000 €.", "var(--red)");
+      }
+    }
+
+    function renderCheats() {
+      const logEl = document.getElementById("cheat-log");
+      if (!logEl || !state) return;
+      const hist = state.cheatHistory || [];
+      if (hist.length === 0) {
+        logEl.textContent = "";
+      } else {
+        logEl.innerHTML = "Historial de trucos aplicados:<br/>" + hist.slice(-8).map(h => `• ${h}`).join("<br/>");
+      }
+    }
+
+    // Bucle de simulación
     function setSpeed(s) {
       state.speed = s;
       updateSpeedButtons();
@@ -1610,11 +1892,24 @@
       state.gameMinutes += deltaGameMins;
       const currDay = Math.floor(state.gameMinutes / 1440) + 1;
 
-      // Avance de vehículos en tránsito
       state.fleet.forEach(v => {
+        v.schedule = v.schedule || [];
+
+        // Arrancar tareas agendadas si ya llegó su hora y el vehículo está disponible
+        if ((v.status === "idle" || v.status === "contract") && v.schedule.length > 0) {
+          const nextIdx = v.schedule.findIndex(t => state.gameMinutes >= t.startMinute);
+          if (nextIdx !== -1) {
+            const nextTask = v.schedule[nextIdx];
+            v.schedule.splice(nextIdx, 1);
+            v.status = nextTask.kind === "empty" ? "empty_transit" : "transit";
+            v.job = Object.assign({}, nextTask, { elapsedMins: Math.max(0, state.gameMinutes - nextTask.startMinute) });
+          }
+        }
+
+        // Avance de vehículos en tránsito
         if ((v.status === "transit" || v.status === "empty_transit") && v.job) {
           v.job.elapsedMins += deltaGameMins;
-          const frac = Math.min(1, deltaGameMins / v.job.totalMins);
+          const frac = Math.min(1, deltaGameMins / Math.max(1, v.job.totalMins));
           const kmStep = v.job.distanceKm * frac;
           v.fuel = Math.max(0, v.fuel - (kmStep / 100) * v.consumption);
           v.condition = Math.max(5, v.condition - kmStep * 0.012);
@@ -1627,11 +1922,11 @@
               state.stats.totalEarned += v.job.pay;
               if (v.job.scope === "international") state.stats.intlCompleted++;
               showToast(`✅ Entrega completada en ${getCity(v.cityId).name}: +${formatMoney(v.job.pay)}`, "var(--green)");
-            } else {
+            } else if (v.job.kind === "empty") {
               showToast(`📍 ${v.name} llegó a ${getCity(v.cityId).name}.`);
             }
-            v.status = "idle";
             v.job = null;
+            v.status = v.contractId ? "contract" : "idle";
           }
         }
       });
@@ -1666,8 +1961,8 @@
             }
 
             if (evalDay >= ctr.endDay) {
-              veh.status = "idle";
               veh.contractId = null;
+              if (veh.status === "contract") veh.status = "idle";
               state.activeContracts.splice(i, 1);
               showToast(`🏁 Contrato programado finalizado con éxito (${ctr.cargo}).`, "var(--green)");
             }
@@ -1712,6 +2007,8 @@
         renderDealer();
       } else if (currentTab === "achievements") {
         renderAchievements();
+      } else if (currentTab === "cheats") {
+        renderCheats();
       }
     }
 
@@ -1745,13 +2042,13 @@
 
     function renderOpsSummary() {
       const inTransit = state.fleet.filter(v => v.status === "transit" || v.status === "empty_transit").length;
-      const onContract = state.fleet.filter(v => v.status === "contract").length;
+      const queuedTotal = state.fleet.reduce((acc, v) => acc + ((v.schedule && v.schedule.length) || 0), 0);
       const idle = state.fleet.filter(v => v.status === "idle").length;
       const dailyIncome = state.activeContracts.reduce((acc, c) => acc + c.dailyPay, 0);
 
       document.getElementById("ops-summary").innerHTML = `
         • Sede central: <strong>${getCity(state.hqCityId).name}</strong><br/>
-        • Flota total: <strong>${state.fleet.length}</strong> (${idle} libres · ${onContract} en contrato · ${inTransit} en ruta)<br/>
+        • Flota total: <strong>${state.fleet.length}</strong> (${idle} libres · ${inTransit} en ruta · ${queuedTotal} agendadas)<br/>
         • Ingreso diario programado estimado: <strong style="color:#34d399;">${formatMoney(dailyIncome)}/día</strong><br/>
         • Portes especiales completados: <strong>${state.stats.deliveries}</strong>
       `;
@@ -1781,6 +2078,8 @@
         const isLocal = r.originId === r.destId;
 
         if (r.type === "scheduled") {
+          const legMins = r.legMins || estimateTravelMinutes(r.distanceKm, 90);
+          const arrDayMin = (r.departMinOfDay || 420) + legMins;
           return `
             <div class="item-card">
               <div>
@@ -1791,16 +2090,18 @@
                 <div style="font-size:12px; color:var(--muted); margin-top:4px;">
                   ${r.cargo} · ${r.distanceKm} km/día · Req: <strong>${r.pallets} palés</strong>
                 </div>
-                <div style="font-size:12px; color:#cbd5e1; margin-top:8px; background:var(--panel-2); padding:8px; border-radius:8px;">
-                  📅 Inicio: <strong>Día ${r.startDay}</strong> · Fin: <strong>Día ${r.endDay}</strong><br/>
+                <div style="font-size:12px; color:#cbd5e1; margin-top:8px; background:var(--panel-2); padding:8px; border-radius:8px; line-height:1.55;">
+                  🕒 Salida: <strong>${formatGameDate(r.departMinOfDay || 420).timeStr}</strong> · Llegada est.: <strong>${formatGameDate(arrDayMin).timeStr}</strong> (${formatDuration(legMins)})<br/>
+                  📅 Vigencia: <strong>${formatGameDate(r.startMinute).text}</strong> → <strong>${formatGameDate(r.endMinute).text}</strong><br/>
                   💶 Diario: <strong style="color:#34d399;">${formatMoney(r.dailyPay)}/día</strong> · Total: <strong>${formatMoney(r.totalPay)}</strong><br/>
                   ⚠️ Cláusula ruptura: <strong style="color:#f87171;">${formatMoney(r.penalty)}</strong>
                 </div>
               </div>
-              <button class="btn btn-primary btn-sm" onclick="openAssignModal('${r.id}')">Firmar y asignar</button>
+              <button class="btn btn-primary btn-sm" onclick="openAssignModal('${r.id}')">Firmar / Agendar</button>
             </div>
           `;
         } else {
+          const win = computeRouteWindowForVehicle(r, { speed: 95 });
           return `
             <div class="item-card">
               <div>
@@ -1811,11 +2112,15 @@
                 <div style="font-size:12px; color:var(--muted); margin-top:4px;">
                   ${r.cargo} · ${r.distanceKm} km · Req: <strong>${r.pallets} palés</strong>
                 </div>
+                <div style="font-size:12px; color:#cbd5e1; margin-top:8px; background:var(--panel-2); padding:8px; border-radius:8px; line-height:1.55;">
+                  🕒 Salida: <strong>${formatGameDate(win.startMinute).text}</strong><br/>
+                  🏁 Llegada est.: <strong>${formatGameDate(win.endMinute).text}</strong> (${formatDuration(win.travelMins)})
+                </div>
                 <div style="font-size:14px; font-weight:800; color:#34d399; margin-top:10px;">
                   Pago al entregar: ${formatMoney(r.pay)}
                 </div>
               </div>
-              <button class="btn btn-primary btn-sm" onclick="openAssignModal('${r.id}')">Asignar porte</button>
+              <button class="btn btn-primary btn-sm" onclick="openAssignModal('${r.id}')">Asignar / Agendar</button>
             </div>
           `;
         }
@@ -1842,6 +2147,7 @@
               </div>
               <div style="font-size:12px; color:var(--muted); margin-top:4px;">${c.cargo} · Vehículo: <strong>${veh ? veh.name : "N/A"}</strong></div>
               <div style="font-size:12px; margin-top:8px; line-height:1.6;">
+                🕒 Salida diaria: <strong>${formatGameDate(c.departMinOfDay || 420).timeStr}</strong> · Duración: <strong>${formatDuration(c.legMins || 120)}</strong><br/>
                 💶 Pago diario: <strong style="color:#34d399;">${formatMoney(c.dailyPay)}/día</strong> (Total contrato: ${formatMoney(c.totalPay)})<br/>
                 ⚠️ Cláusula de ruptura anticipada: <strong style="color:#f87171;">${formatMoney(c.penalty)}</strong>
               </div>
@@ -1866,14 +2172,31 @@
 
         let statusText = `🟢 Disponible en ${city.name}`;
         let transitBar = "";
-        if (v.status === "transit" || v.status === "empty_transit") {
-          const pct = Math.min(100, Math.round((v.job.elapsedMins / v.job.totalMins) * 100));
-          statusText = `🚚 En ruta hacia ${getCity(v.job.destId).name} (${pct}%)`;
+        if ((v.status === "transit" || v.status === "empty_transit") && v.job) {
+          const pct = Math.min(100, Math.round((v.job.elapsedMins / Math.max(1, v.job.totalMins)) * 100));
+          const arrText = v.job.endMinute ? ` · Llegada ${formatGameDate(v.job.endMinute).text}` : "";
+          statusText = `🚚 En ruta hacia ${getCity(v.job.destId).name} (${pct}%)${arrText}`;
           transitBar = `<div class="progress-bar" style="margin-top:6px;"><div class="progress-fill" style="width:${pct}%; background:var(--blue);"></div></div>`;
         } else if (v.status === "contract") {
-          statusText = `📑 Operando ruta programada en ${city.name}`;
+          statusText = `📑 Contrato activo · Base en ${city.name}`;
         } else if (v.status === "broken") {
           statusText = `🔧 Averiado en ${city.name} (Requiere taller)`;
+        }
+
+        const schedList = Array.isArray(v.schedule) ? v.schedule : [];
+        let scheduleHtml = "";
+        if (schedList.length > 0) {
+          scheduleHtml = `
+            <div style="margin-top:8px; background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:8px; font-size:11px;">
+              <strong style="color:var(--accent);">🗓️ Agenda (${schedList.length}):</strong>
+              ${schedList.map(s => `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px;">
+                  <span>${formatGameDate(s.startMinute).text} → ${formatGameDate(s.endMinute).text}: <strong>${getCity(s.originId).name}→${getCity(s.destId).name}</strong></span>
+                  <button class="btn btn-secondary btn-sm" style="padding:2px 6px; font-size:10px;" onclick="cancelScheduledTask('${v.uid}', '${s.id}')">✕</button>
+                </div>
+              `).join("")}
+            </div>
+          `;
         }
 
         const inRoute = v.status === "transit" || v.status === "empty_transit";
@@ -1890,6 +2213,7 @@
               </div>
               <div style="font-size:12px; margin-top:8px; font-weight:600;">${statusText}</div>
               ${transitBar}
+              ${scheduleHtml}
 
               <div style="margin-top:10px; font-size:12px;">
                 <div style="display:flex; justify-content:space-between;">
@@ -1971,7 +2295,7 @@
       }).join("");
     }
 
-    // Mapa esquemático interactivo (Zoom + Pan + Selección)
+    // Mapa esquemático interactivo
     function resizeCanvas() {
       const wrapper = document.getElementById("map-wrapper");
       const canvas = document.getElementById("map-canvas");
@@ -2013,7 +2337,6 @@
       ctx.translate(mapTransform.x, mapTransform.y);
       ctx.scale(mapTransform.scale, mapTransform.scale);
 
-      // Cuadrícula esquemática
       ctx.strokeStyle = "rgba(51, 65, 85, 0.25)";
       ctx.lineWidth = 1 / mapTransform.scale;
       for (let gx = 0; gx <= 900; gx += 50) {
@@ -2023,7 +2346,6 @@
         ctx.beginPath(); ctx.moveTo(100, gy); ctx.lineTo(850, gy); ctx.stroke();
       }
 
-      // Carreteras esquemáticas
       CONNECTIONS.forEach(([id1, id2]) => {
         const c1 = getCity(id1);
         const c2 = getCity(id2);
@@ -2036,13 +2358,12 @@
         ctx.stroke();
       });
 
-      // Rutas activas en tránsito
       if (state) {
         state.fleet.forEach(v => {
           if ((v.status === "transit" || v.status === "empty_transit") && v.job) {
             const c1 = getCity(v.job.originId);
             const c2 = getCity(v.job.destId);
-            const t = Math.min(1, v.job.elapsedMins / v.job.totalMins);
+            const t = Math.min(1, v.job.elapsedMins / Math.max(1, v.job.totalMins));
             const vx = c1.x + (c2.x - c1.x) * t;
             const vy = c1.y + (c2.y - c1.y) * t;
 
@@ -2061,7 +2382,6 @@
         });
       }
 
-      // Nodos de ciudades
       CITIES.forEach(c => {
         const isSelected = c.id === selectedCityId;
         const isHQ = state && c.id === state.hqCityId;
@@ -2088,6 +2408,7 @@
 
     function setupMapInteractions() {
       const canvas = document.getElementById("map-canvas");
+      if (!canvas) return;
 
       canvas.addEventListener("mousedown", e => {
         isDraggingMap = true;
@@ -2129,7 +2450,6 @@
         }
       });
 
-      // Soporte táctil para iPhone / iPad (arrastrar + pellizco)
       canvas.addEventListener("touchstart", e => {
         if (e.touches.length === 1) {
           isDraggingMap = true;
@@ -2161,7 +2481,7 @@
       }, { passive: true });
     }
 
-    // Persistencia: localStorage con migración + Exportar/Importar JSON
+    // Persistencia
     function loadRawSave() {
       try {
         const raw = localStorage.getItem(SAVE_KEY);
@@ -2185,9 +2505,11 @@
         const hh = String(now.getHours()).padStart(2, "0");
         const mm = String(now.getMinutes()).padStart(2, "0");
         const ss = String(now.getSeconds()).padStart(2, "0");
-        document.getElementById("ui-save-status").textContent = `Guardado a las ${hh}:${mm}:${ss}`;
+        const st = document.getElementById("ui-save-status");
+        if (st) st.textContent = `Guardado a las ${hh}:${mm}:${ss}`;
       } catch (e) {
-        document.getElementById("ui-save-status").textContent = "Aviso: usa Exportar (.json) en modo local";
+        const st = document.getElementById("ui-save-status");
+        if (st) st.textContent = "Aviso: usa Exportar (.json) en modo local";
       }
     }
 
@@ -2210,7 +2532,6 @@
 
     function migrateImportedOrSavedState(rawObj) {
       if (!rawObj || typeof rawObj !== "object") return null;
-      // Si viene envuelto en { state: {...} } o { data: {...} }
       const data = rawObj.state && typeof rawObj.state === "object" ? rawObj.state :
                    (rawObj.data && typeof rawObj.data === "object" ? rawObj.data : rawObj);
 
@@ -2235,7 +2556,8 @@
           cityId: getCity(v.cityId || v.location) ? (v.cityId || v.location) : hqCityId,
           status: v.status === "transit" || v.status === "empty_transit" || v.status === "contract" || v.status === "broken" ? v.status : "idle",
           job: v.job || null,
-          contractId: v.contractId || null
+          contractId: v.contractId || null,
+          schedule: Array.isArray(v.schedule) ? v.schedule : []
         };
       });
 
@@ -2256,6 +2578,7 @@
         activeContracts: Array.isArray(data.activeContracts) ? data.activeContracts : [],
         lastRefreshRealMs: Number(data.lastRefreshRealMs || 0),
         claimedAchievements: Array.isArray(data.claimedAchievements) ? data.claimedAchievements : [],
+        cheatHistory: Array.isArray(data.cheatHistory) ? data.cheatHistory : [],
         stats: Object.assign({ deliveries: 0, contractsSigned: 0, intlCompleted: 0, totalEarned: 0 }, data.stats || {})
       };
     }
@@ -2307,7 +2630,6 @@
     let swRegistration = null;
 
     function initPWAAndUpdater() {
-      // Registro dinámico de Service Worker cuando se ejecuta desde HTTPS/localhost (ej. GitHub Pages)
       if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
         const swCode = `
           const CACHE_NAME = "eurocargo-tycoon-v${APP_VERSION}";
@@ -2362,7 +2684,6 @@
           location.reload();
         });
       } else {
-        // Comprobación contra el servidor en modo web
         fetch(location.href, { cache: "no-store" })
           .then(r => r.text())
           .then(html => {
@@ -2388,7 +2709,6 @@
       }
     }
 
-    // Arranque principal seguro
     let appInitialized = false;
     function bootApp() {
       if (appInitialized) return;
@@ -2408,7 +2728,6 @@
         }
       }, 1000);
 
-      // Autoguardado periódico cada 6 segundos
       setInterval(() => {
         if (state) saveGame();
       }, 6000);
@@ -2424,6 +2743,6 @@
     } else {
       bootApp();
     }
-  </script>
+</script>
 </body>
 </html>
