@@ -1,0 +1,2429 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Iberia &amp; EuroCargo Tycoon</title>
+
+  <!-- Configuración PWA / App Web para iPhone (iOS Safari) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EuroCargo Tycoon" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+
+  <!-- Icono embebido SVG para Pantalla de Inicio en iOS/Android -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%230f172a'/%3E%3Crect x='14' y='14' width='152' height='152' rx='28' fill='%231e293b' stroke='%23f59e0b' stroke-width='4'/%3E%3Ctext x='90' y='105' font-size='78' text-anchor='middle'%3E%F0%9F%9A%9B%3C/text%3E%3Ctext x='90' y='146' font-family='sans-serif' font-weight='bold' font-size='20' fill='%23f59e0b' text-anchor='middle'%3EEUROCARGO%3C/text%3E%3C/svg%3E" />
+
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --green: #10b981;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      overflow-x: hidden;
+    }
+
+    button, select, input {
+      font-family: inherit;
+    }
+
+    /* Banner de actualización */
+    #update-banner {
+      display: none;
+      background: linear-gradient(90deg, #b45309, #d97706);
+      color: #fff;
+      padding: 10px 16px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      z-index: 9999;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+
+    #update-banner button {
+      background: #0f172a;
+      color: #fbbf24;
+      border: 1px solid #fbbf24;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Pantalla de inicio */
+    #setup-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at top, #1e293b 0%, #0b1120 75%);
+    }
+
+    .setup-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.5);
+    }
+
+    .setup-card h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      color: var(--accent);
+    }
+
+    .setup-card p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #cbd5e1;
+    }
+
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      transition: 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+
+    .btn-green {
+      background: var(--green);
+      color: #06281e;
+    }
+
+    .btn-red {
+      background: var(--red);
+      color: #fff;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    /* App principal */
+    #game-screen {
+      display: none;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    header.topbar {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 16px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .version-badge {
+      background: #1e293b;
+      color: #94a3b8;
+      border: 1px solid #334155;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .save-status {
+      font-size: 11px;
+      color: var(--green);
+      margin-top: 2px;
+    }
+
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stat-pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .stat-money { color: #34d399; }
+    .stat-date { color: #93c5fd; }
+
+    .speed-controls {
+      display: flex;
+      gap: 4px;
+      background: var(--panel-2);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .speed-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 5px 8px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .speed-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Navegación principal */
+    nav.main-tabs {
+      display: flex;
+      overflow-x: auto;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border);
+      padding: 6px 12px;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--panel-2);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    main.content {
+      padding: 14px;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      flex: 1;
+    }
+
+    .view-section {
+      display: none;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    /* Mapa esquemático */
+    .map-layout {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .map-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .map-wrapper {
+      background: #090d16;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      position: relative;
+      height: 540px;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #map-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #map-canvas:active {
+      cursor: grabbing;
+    }
+
+    .map-controls {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 10;
+    }
+
+    .map-legend {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      color: var(--accent);
+    }
+
+    /* Submenús de Rutas */
+    .route-scope-tabs, .route-type-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .sub-btn {
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .sub-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    .sub-btn.type-active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 12px;
+    }
+
+    .item-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+
+    .badge-es { color: #fbbf24; border-color: #78350f; }
+    .badge-eu { color: #60a5fa; border-color: #1e3a8a; }
+    .badge-prog { color: #a78bfa; border-color: #4c1d95; }
+    .badge-esp { color: #f87171; border-color: #7f1d1d; }
+
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      transition: width 0.25s;
+    }
+
+    .toast-container {
+      position: fixed;
+      bottom: calc(16px + var(--safe-bottom));
+      right: 16px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 340px;
+    }
+
+    .toast {
+      background: #1e293b;
+      color: #f8fafc;
+      border-left: 4px solid var(--accent);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+    }
+
+    /* Modal genérico */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.72);
+      z-index: 9000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      max-width: 480px;
+      width: 100%;
+      padding: 20px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Aviso de actualización disponible -->
+  <div id="update-banner">
+    <span>🚀 ¡Nueva actualización disponible para Iberia &amp; EuroCargo Tycoon!</span>
+    <button onclick="applyAppUpdate()">Actualizar ahora</button>
+  </div>
+
+  <!-- Pantalla inicial / Fundación -->
+  <div id="setup-screen">
+    <div class="setup-card">
+      <h1>🚛 Iberia &amp; EuroCargo Tycoon</h1>
+      <p>Funda tu operador logístico en España, gestiona rutas locales, nacionales e internacionales, controla repostajes y talleres, y expande tu flota por toda Europa.</p>
+
+      <div class="form-group">
+        <label for="company-name">Nombre de tu empresa logística</label>
+        <input type="text" id="company-name" value="Transportes Ibéricos S.L." placeholder="Ej. Logística Hispania" />
+      </div>
+
+      <div class="form-group">
+        <label for="start-city">Sede inicial (obligatorio en España)</label>
+        <select id="start-city"></select>
+      </div>
+
+      <div class="form-group">
+        <label for="start-vehicle">Primer vehículo (Capital inicial: 38.000 €)</label>
+        <select id="start-vehicle"></select>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px; margin-top:18px;">
+        <button class="btn btn-primary" onclick="startNewGame()">Comenzar carrera logística</button>
+        <button class="btn btn-secondary" id="btn-continue-saved" style="display:none;" onclick="continueSavedGame()">Continuar partida guardada</button>
+        <label class="btn btn-secondary" style="cursor:pointer;">
+          📂 Importar partida (.json)
+          <input type="file" accept=".json,application/json,text/plain" style="display:none;" onchange="importGameJSON(event)" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pantalla principal del juego -->
+  <div id="game-screen">
+    <header class="topbar">
+      <div class="brand-info">
+        <div class="brand-title">
+          <span id="ui-company-name">Empresa</span>
+          <span class="version-badge" id="ui-version-tag">v0.5 PWA</span>
+        </div>
+        <div class="save-status" id="ui-save-status">Guardado automático activo</div>
+      </div>
+
+      <div class="stats-bar">
+        <div class="stat-pill stat-money" id="ui-money">0 €</div>
+        <div class="stat-pill stat-date" id="ui-clock">Día 1 · 08:00</div>
+        <div class="speed-controls" title="Velocidad: en x1, 1 hora de juego = 1 minuto real">
+          <button class="speed-btn" data-speed="0" onclick="setSpeed(0)">⏸</button>
+          <button class="speed-btn active" data-speed="1" onclick="setSpeed(1)">x1</button>
+          <button class="speed-btn" data-speed="5" onclick="setSpeed(5)">x5</button>
+          <button class="speed-btn" data-speed="20" onclick="setSpeed(20)">x20</button>
+          <button class="speed-btn" data-speed="60" onclick="setSpeed(60)">x60</button>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn btn-secondary btn-sm" onclick="manualSave()">💾 Guardar</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportGameJSON()">⬇️ Exportar</button>
+        <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+          ⬆️ Importar
+          <input type="file" accept=".json,application/json,text/plain" style="display:none;" onchange="importGameJSON(event)" />
+        </label>
+        <button class="btn btn-secondary btn-sm" onclick="checkForUpdatesManual()">🔄 Buscar update</button>
+        <button class="btn btn-secondary btn-sm" onclick="openInstallHelp()">📲 App iPhone</button>
+      </div>
+    </header>
+
+    <nav class="main-tabs">
+      <button class="tab-btn active" data-tab="map" onclick="switchTab('map')">🗺️ Mapa y Red</button>
+      <button class="tab-btn" data-tab="routes" onclick="switchTab('routes')">📦 Mercado de Rutas</button>
+      <button class="tab-btn" data-tab="contracts" onclick="switchTab('contracts')">📑 Contratos Activos (<span id="ui-active-contracts-count">0</span>)</button>
+      <button class="tab-btn" data-tab="fleet" onclick="switchTab('fleet')">🚛 Mi Flota (<span id="ui-fleet-count">0</span>)</button>
+      <button class="tab-btn" data-tab="dealer" onclick="switchTab('dealer')">🏪 Concesionario (26)</button>
+      <button class="tab-btn" data-tab="achievements" onclick="switchTab('achievements')">🏆 Logros</button>
+    </nav>
+
+    <main class="content">
+      <!-- VISTA MAPA -->
+      <section id="tab-map" class="view-section active">
+        <div class="map-layout">
+          <div class="map-wrapper" id="map-wrapper">
+            <canvas id="map-canvas"></canvas>
+            <div class="map-controls">
+              <button class="btn btn-secondary btn-sm" onclick="zoomMap(1.25)">➕</button>
+              <button class="btn btn-secondary btn-sm" onclick="zoomMap(0.8)">➖</button>
+              <button class="btn btn-secondary btn-sm" onclick="resetMapView()">🎯</button>
+            </div>
+            <div class="map-legend">
+              Arrastra para mover · Pellizca o usa +/- para ampliar · Toca una ciudad para ver sus rutas y flota
+            </div>
+          </div>
+
+          <div>
+            <div class="card" id="city-inspector">
+              <h3>📍 Selecciona una ciudad</h3>
+              <p style="color:var(--muted); font-size:13px;">Toca cualquier nodo en el mapa esquemático para consultar su precio de diésel, vehículos estacionados y ofertas disponibles.</p>
+            </div>
+
+            <div class="card">
+              <h3>📊 Resumen Operativo</h3>
+              <div id="ops-summary" style="font-size:13px; line-height:1.6; color:#cbd5e1;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA MERCADO DE RUTAS -->
+      <section id="tab-routes" class="view-section">
+        <!-- 3 Menús principales -->
+        <div class="route-scope-tabs">
+          <button class="sub-btn active" data-scope="local" onclick="setRouteScope('local')">🏙️ Locales (Misma ciudad)</button>
+          <button class="sub-btn" data-scope="national" onclick="setRouteScope('national')">🇪🇸 Nacionales (España)</button>
+          <button class="sub-btn" data-scope="international" onclick="setRouteScope('international')">🌍 Internacionales (Europa)</button>
+        </div>
+
+        <!-- 2 Submenús en todas ellas -->
+        <div class="route-type-tabs">
+          <button class="sub-btn type-active" data-rtype="scheduled" onclick="setRouteType('scheduled')">📅 Rutas Programadas (Contrato diario)</button>
+          <button class="sub-btn" data-rtype="special" onclick="setRouteType('special')">⚡ Transporte Especial (Porte directo)</button>
+        </div>
+
+        <div class="filter-bar">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <label style="font-size:13px; color:var(--muted);">Origen:</label>
+            <select id="filter-origin" onchange="renderRoutesMarket()" style="padding:6px 10px; border-radius:8px; background:var(--panel-2); color:var(--text); border:1px solid var(--border);"></select>
+
+            <label style="font-size:13px; color:var(--muted);" id="filter-dest-label">Destino:</label>
+            <select id="filter-dest" onchange="renderRoutesMarket()" style="padding:6px 10px; border-radius:8px; background:var(--panel-2); color:var(--text); border:1px solid var(--border);"></select>
+          </div>
+
+          <div>
+            <button class="btn btn-primary btn-sm" id="btn-refresh-routes" onclick="refreshRoutesManual()">
+              🔄 Refrescar rutas
+            </button>
+          </div>
+        </div>
+
+        <div id="routes-list" class="grid-cards"></div>
+      </section>
+
+      <!-- VISTA CONTRATOS PROGRAMADOS ACTIVOS -->
+      <section id="tab-contracts" class="view-section">
+        <div class="card">
+          <h3>📑 Contratos de Rutas Programadas Activos</h3>
+          <p style="font-size:13px; color:var(--muted); margin-top:0;">
+            Las rutas programadas se liquidan día a día mientras el vehículo asignado las opere. Si cancelas un contrato antes de su fecha de fin, se aplicará automáticamente la cláusula de ruptura.
+          </p>
+        </div>
+        <div id="active-contracts-list" class="grid-cards"></div>
+      </section>
+
+      <!-- VISTA FLOTA -->
+      <section id="tab-fleet" class="view-section">
+        <div id="fleet-list" class="grid-cards"></div>
+      </section>
+
+      <!-- VISTA CONCESIONARIO -->
+      <section id="tab-dealer" class="view-section">
+        <div class="filter-bar">
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <label style="font-size:13px; color:var(--muted);">Categoría:</label>
+            <select id="dealer-cat-filter" onchange="renderDealer()" style="padding:6px 10px; border-radius:8px; background:var(--panel-2); color:var(--text); border:1px solid var(--border);">
+              <option value="ALL">Todas las categorías (26 modelos)</option>
+              <option value="Furgoneta Pequeña">Furgoneta Pequeña</option>
+              <option value="Furgoneta Mediana">Furgoneta Mediana</option>
+              <option value="Furgoneta Grande">Furgoneta Grande</option>
+              <option value="Camión Pequeño">Camión Pequeño (Rígido)</option>
+              <option value="Camión Mediano">Camión Mediano (Rígido)</option>
+              <option value="Camión Grande">Camión Grande (Tráiler)</option>
+            </select>
+
+            <label style="font-size:13px; color:var(--muted);">Entregar en:</label>
+            <select id="dealer-city-select" style="padding:6px 10px; border-radius:8px; background:var(--panel-2); color:var(--text); border:1px solid var(--border);"></select>
+          </div>
+        </div>
+        <div id="dealer-list" class="grid-cards"></div>
+      </section>
+
+      <!-- VISTA LOGROS -->
+      <section id="tab-achievements" class="view-section">
+        <div id="achievements-list" class="grid-cards"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal para asignar vehículo o mover en vacío -->
+  <div class="modal-backdrop" id="action-modal">
+    <div class="modal-box" id="action-modal-content"></div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script>
+    const APP_VERSION = "0.5.0";
+    const SAVE_KEY = "iberia_eurocargo_tycoon_save_v1";
+    const SAVE_SCHEMA_VERSION = 5;
+
+    // 33 Ciudades: 14 de España + 19 de Europa
+    const CITIES = [
+      // España
+      { id: "MAD", name: "Madrid", country: "España", region: "ES", x: 320, y: 560, fuelPrice: 1.54 },
+      { id: "BCN", name: "Barcelona", country: "España", region: "ES", x: 435, y: 535, fuelPrice: 1.58 },
+      { id: "VLC", name: "Valencia", country: "España", region: "ES", x: 395, y: 590, fuelPrice: 1.53 },
+      { id: "SVQ", name: "Sevilla", country: "España", region: "ES", x: 255, y: 650, fuelPrice: 1.51 },
+      { id: "ZAZ", name: "Zaragoza", country: "España", region: "ES", x: 375, y: 525, fuelPrice: 1.53 },
+      { id: "AGP", name: "Málaga", country: "España", region: "ES", x: 285, y: 675, fuelPrice: 1.55 },
+      { id: "MJV", name: "Murcia", country: "España", region: "ES", x: 375, y: 635, fuelPrice: 1.50 },
+      { id: "PMI", name: "Palma de Mallorca", country: "España", region: "ES", x: 455, y: 595, fuelPrice: 1.62 },
+      { id: "BIO", name: "Bilbao", country: "España", region: "ES", x: 325, y: 475, fuelPrice: 1.57 },
+      { id: "ALC", name: "Alicante", country: "España", region: "ES", x: 390, y: 618, fuelPrice: 1.52 },
+      { id: "VLL", name: "Valladolid", country: "España", region: "ES", x: 290, y: 515, fuelPrice: 1.52 },
+      { id: "VGO", name: "Vigo", country: "España", region: "ES", x: 215, y: 495, fuelPrice: 1.55 },
+      { id: "LCG", name: "A Coruña", country: "España", region: "ES", x: 220, y: 465, fuelPrice: 1.55 },
+      { id: "ODB", name: "Córdoba", country: "España", region: "ES", x: 285, y: 625, fuelPrice: 1.51 },
+
+      // Europa
+      { id: "LIS", name: "Lisboa", country: "Portugal", region: "EU", x: 185, y: 605, fuelPrice: 1.64 },
+      { id: "OPO", name: "Oporto", country: "Portugal", region: "EU", x: 195, y: 540, fuelPrice: 1.63 },
+      { id: "PAR", name: "París", country: "Francia", region: "EU", x: 445, y: 365, fuelPrice: 1.78 },
+      { id: "LYS", name: "Lyon", country: "Francia", region: "EU", x: 485, y: 435, fuelPrice: 1.76 },
+      { id: "MRS", name: "Marsella", country: "Francia", region: "EU", x: 490, y: 495, fuelPrice: 1.77 },
+      { id: "BRU", name: "Bruselas", country: "Bélgica", region: "EU", x: 485, y: 315, fuelPrice: 1.75 },
+      { id: "ANR", name: "Amberes", country: "Bélgica", region: "EU", x: 490, y: 298, fuelPrice: 1.75 },
+      { id: "AMS", name: "Ámsterdam", country: "Países Bajos", region: "EU", x: 505, y: 270, fuelPrice: 1.84 },
+      { id: "RTM", name: "Róterdam", country: "Países Bajos", region: "EU", x: 498, y: 284, fuelPrice: 1.83 },
+      { id: "LON", name: "Londres", country: "Reino Unido", region: "EU", x: 405, y: 295, fuelPrice: 1.86 },
+      { id: "BER", name: "Berlín", country: "Alemania", region: "EU", x: 645, y: 275, fuelPrice: 1.72 },
+      { id: "MUC", name: "Múnich", country: "Alemania", region: "EU", x: 615, y: 385, fuelPrice: 1.71 },
+      { id: "HAM", name: "Hamburgo", country: "Alemania", region: "EU", x: 585, y: 245, fuelPrice: 1.73 },
+      { id: "FRA", name: "Fráncfort", country: "Alemania", region: "EU", x: 565, y: 335, fuelPrice: 1.72 },
+      { id: "MIL", name: "Milán", country: "Italia", region: "EU", x: 565, y: 445, fuelPrice: 1.79 },
+      { id: "ROM", name: "Roma", country: "Italia", region: "EU", x: 615, y: 525, fuelPrice: 1.80 },
+      { id: "ZRH", name: "Zúrich", country: "Suiza", region: "EU", x: 545, y: 405, fuelPrice: 1.92 },
+      { id: "VIE", name: "Viena", country: "Austria", region: "EU", x: 690, y: 385, fuelPrice: 1.68 },
+      { id: "PRG", name: "Praga", country: "Rep. Checa", region: "EU", x: 665, y: 330, fuelPrice: 1.59 },
+      { id: "WAW", name: "Varsovia", country: "Polonia", region: "EU", x: 765, y: 275, fuelPrice: 1.52 }
+    ];
+
+    // Conexiones visuales del mapa esquemático
+    const CONNECTIONS = [
+      ["MAD","VLL"],["MAD","ZAZ"],["MAD","VLC"],["MAD","ODB"],["MAD","BIO"],["MAD","LIS"],
+      ["VLL","VGO"],["VLL","LCG"],["VLL","BIO"],["VLL","OPO"],["OPO","LIS"],["VGO","OPO"],
+      ["ODB","SVQ"],["ODB","AGP"],["SVQ","AGP"],["SVQ","LIS"],["AGP","MJV"],
+      ["MJV","ALC"],["ALC","VLC"],["VLC","ZAZ"],["VLC","BCN"],["VLC","PMI"],["BCN","PMI"],
+      ["ZAZ","BCN"],["ZAZ","BIO"],["BIO","PAR"],["BCN","MRS"],["MRS","LYS"],["LYS","PAR"],
+      ["LYS","MIL"],["LYS","ZRH"],["ZRH","MIL"],["ZRH","MUC"],["MIL","ROM"],
+      ["PAR","BRU"],["PAR","LON"],["BRU","ANR"],["ANR","RTM"],["RTM","AMS"],
+      ["BRU","FRA"],["AMS","HAM"],["HAM","BER"],["FRA","MUC"],["FRA","BER"],["FRA","PRG"],
+      ["MUC","VIE"],["MUC","PRG"],["PRG","BER"],["PRG","VIE"],["BER","WAW"],["PRG","WAW"]
+    ];
+
+    // 26 Vehículos en 6 categorías
+    const VEHICLE_MODELS = [
+      // Furgoneta Pequeña (4)
+      { id: "fp1", category: "Furgoneta Pequeña", name: "Valenti Urbano 100", price: 19500, pallets: 3, speed: 95, maxRange: 300, tank: 55, consumption: 6.2 },
+      { id: "fp2", category: "Furgoneta Pequeña", name: "Galia Kangoo Express", price: 20800, pallets: 3, speed: 96, maxRange: 320, tank: 55, consumption: 6.0 },
+      { id: "fp3", category: "Furgoneta Pequeña", name: "Iberia Berlingo Pro", price: 21500, pallets: 4, speed: 98, maxRange: 350, tank: 60, consumption: 6.3 },
+      { id: "fp4", category: "Furgoneta Pequeña", name: "Rheinland Caddy Cargo", price: 24200, pallets: 4, speed: 100, maxRange: 380, tank: 60, consumption: 5.9 },
+
+      // Furgoneta Mediana (4)
+      { id: "fm1", category: "Furgoneta Mediana", name: "Rheinland VitoPro 140", price: 32000, pallets: 5, speed: 105, maxRange: 550, tank: 70, consumption: 7.5 },
+      { id: "fm2", category: "Furgoneta Mediana", name: "Galia Trafic L2H1", price: 30500, pallets: 5, speed: 102, maxRange: 520, tank: 75, consumption: 7.8 },
+      { id: "fm3", category: "Furgoneta Mediana", name: "Albion Transit Custom", price: 33400, pallets: 6, speed: 105, maxRange: 600, tank: 75, consumption: 7.6 },
+      { id: "fm4", category: "Furgoneta Mediana", name: "Valenti Scudo Maxi", price: 31800, pallets: 6, speed: 103, maxRange: 560, tank: 70, consumption: 7.4 },
+
+      // Furgoneta Grande (4)
+      { id: "fg1", category: "Furgoneta Grande", name: "Iberia SprinterMax 35", price: 44500, pallets: 8, speed: 105, maxRange: 950, tank: 90, consumption: 9.2 },
+      { id: "fg2", category: "Furgoneta Grande", name: "Valenti Ducato XXL", price: 41800, pallets: 8, speed: 100, maxRange: 900, tank: 90, consumption: 9.5 },
+      { id: "fg3", category: "Furgoneta Grande", name: "Bavaria Crafter 350", price: 46200, pallets: 9, speed: 106, maxRange: 1000, tank: 95, consumption: 9.1 },
+      { id: "fg4", category: "Furgoneta Grande", name: "Galia Master Gran Volumen", price: 43000, pallets: 9, speed: 102, maxRange: 920, tank: 95, consumption: 9.4 },
+
+      // Camión Pequeño (4)
+      { id: "cp1", category: "Camión Pequeño", name: "Torino EuroCargo 75", price: 68000, pallets: 14, speed: 86, maxRange: 1300, tank: 160, consumption: 14.5 },
+      { id: "cp2", category: "Camión Pequeño", name: "Rheinland Atego 818", price: 73500, pallets: 15, speed: 88, maxRange: 1400, tank: 180, consumption: 14.2 },
+      { id: "cp3", category: "Camión Pequeño", name: "Bavaria TGL 8.220", price: 71000, pallets: 15, speed: 87, maxRange: 1350, tank: 170, consumption: 14.4 },
+      { id: "cp4", category: "Camión Pequeño", name: "Batavia LF 210 City", price: 69500, pallets: 14, speed: 86, maxRange: 1300, tank: 165, consumption: 14.0 },
+
+      // Camión Mediano (5)
+      { id: "cm1", category: "Camión Mediano", name: "Nordic FM-180 Distri", price: 98000, pallets: 20, speed: 85, maxRange: 1900, tank: 300, consumption: 21.0 },
+      { id: "cm2", category: "Camión Mediano", name: "Scandia P-320 Regional", price: 104000, pallets: 22, speed: 86, maxRange: 2100, tank: 320, consumption: 20.5 },
+      { id: "cm3", category: "Camión Mediano", name: "Bavaria TGM 18.290", price: 96500, pallets: 20, speed: 85, maxRange: 1850, tank: 290, consumption: 21.2 },
+      { id: "cm4", category: "Camión Mediano", name: "Galia D-Wide 19t", price: 94000, pallets: 19, speed: 84, maxRange: 1800, tank: 280, consumption: 21.5 },
+      { id: "cm5", category: "Camión Mediano", name: "Torino Stralis 260", price: 99500, pallets: 21, speed: 85, maxRange: 2000, tank: 310, consumption: 20.8 },
+
+      // Camión Grande (5)
+      { id: "cg1", category: "Camión Grande", name: "Scandia R-500 Super", price: 135000, pallets: 33, speed: 84, maxRange: 3600, tank: 700, consumption: 28.5 },
+      { id: "cg2", category: "Camión Grande", name: "Nordic FH-540 Globetrotter", price: 142000, pallets: 33, speed: 85, maxRange: 3800, tank: 750, consumption: 28.0 },
+      { id: "cg3", category: "Camión Grande", name: "Rheinland Actros 1851 Giga", price: 146000, pallets: 33, speed: 85, maxRange: 3900, tank: 780, consumption: 27.8 },
+      { id: "cg4", category: "Camión Grande", name: "Bavaria TGX 18.510 Euro", price: 138000, pallets: 33, speed: 84, maxRange: 3700, tank: 720, consumption: 28.2 },
+      { id: "cg5", category: "Camión Grande", name: "Batavia XG+ 530 LongHaul", price: 140500, pallets: 33, speed: 84, maxRange: 3850, tank: 760, consumption: 27.9 }
+    ];
+
+    const ACHIEVEMENTS_DEF = [
+      { id: "first_delivery", title: "Primer Porte Completado", desc: "Completa tu primer transporte especial.", reward: 2500, check: s => s.stats.deliveries >= 1 },
+      { id: "five_deliveries", title: "Transportista Fiable", desc: "Completa 5 portes especiales.", reward: 6000, check: s => s.stats.deliveries >= 5 },
+      { id: "first_contract", title: "Socio Comercial", desc: "Firma tu primera ruta programada.", reward: 4000, check: s => s.stats.contractsSigned >= 1 },
+      { id: "fleet_3", title: "Pequeña Flota", desc: "Ten al menos 3 vehículos operativos.", reward: 8000, check: s => s.fleet.length >= 3 },
+      { id: "first_truck", title: "Salto al Tonelaje Pesado", desc: "Compra un camión pequeño, mediano o grande.", reward: 12000, check: s => s.fleet.some(v => v.category.startsWith("Camión")) },
+      { id: "intl_route", title: "Sin Fronteras", desc: "Completa o firma una ruta internacional en Europa.", reward: 15000, check: s => s.stats.intlCompleted >= 1 },
+      { id: "rich_100k", title: "Caja Fuerte", desc: "Alcanza 100.000 € de saldo disponible.", reward: 10000, check: s => s.money >= 100000 }
+    ];
+
+    const LOCAL_CLIENTS = [
+      "Polígono Industrial Norte", "Centro Logístico Urbano", "Cadena Supermercados",
+      "Paquetería Exprés Local", "Mercados Centrales", "Distribución Comercio Local",
+      "Plataforma E-Commerce", "Fábrica de Componentes"
+    ];
+
+    const CARGO_TYPES = [
+      "Paquetería Paletizada", "Alimentación Seca", "Electrodomésticos",
+      "Componentes Automoción", "Material Construcción", "Textil y Moda",
+      "Bebidas Embotelladas", "Maquinaria Embalada"
+    ];
+
+    // Estado del juego
+    let state = null;
+    let currentTab = "map";
+    let routeScope = "local";     // 'local' | 'national' | 'international'
+    let routeType = "scheduled";  // 'scheduled' | 'special'
+    let selectedCityId = "MAD";
+
+    // Estado del mapa interactivo
+    let mapTransform = { x: 0, y: 0, scale: 1 };
+    let isDraggingMap = false;
+    let dragStart = { x: 0, y: 0 };
+    let lastPinchDist = 0;
+
+    // Helpers
+    function getCity(id) {
+      return CITIES.find(c => c.id === id);
+    }
+
+    function getModel(id) {
+      return VEHICLE_MODELS.find(m => m.id === id);
+    }
+
+    function calcDistanceKm(c1, c2) {
+      if (c1.id === c2.id) return Math.floor(25 + Math.random() * 45); // Reparto local urbano (25-70 km/día)
+      const dx = c1.x - c2.x;
+      const dy = c1.y - c2.y;
+      const raw = Math.hypot(dx, dy) * 4.35;
+      return Math.max(85, Math.round(raw));
+    }
+
+    function formatMoney(n) {
+      return Math.round(n).toLocaleString("es-ES") + " €";
+    }
+
+    function formatGameDate(totalMinutes) {
+      const day = Math.floor(totalMinutes / 1440) + 1;
+      const rem = Math.floor(totalMinutes % 1440);
+      const hh = String(Math.floor(rem / 60)).padStart(2, "0");
+      const mm = String(rem % 60).padStart(2, "0");
+      return { day, text: `Día ${day} · ${hh}:${mm}` };
+    }
+
+    function showToast(msg, borderColor = "var(--accent)") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.style.borderLeftColor = borderColor;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+
+    // Inicialización de selects de inicio
+    function initSetupUI() {
+      const esCities = CITIES.filter(c => c.region === "ES");
+      const citySel = document.getElementById("start-city");
+      citySel.innerHTML = esCities.map(c => `<option value="${c.id}">${c.name} (${c.country})</option>`).join("");
+
+      const starterVehicles = VEHICLE_MODELS.filter(v => v.price <= 35000);
+      const vehSel = document.getElementById("start-vehicle");
+      vehSel.innerHTML = starterVehicles.map(v =>
+        `<option value="${v.id}">${v.name} — ${v.category} (${v.pallets} palés) · ${formatMoney(v.price)}</option>`
+      ).join("");
+
+      const existing = loadRawSave();
+      if (existing) {
+        document.getElementById("btn-continue-saved").style.display = "inline-flex";
+      }
+    }
+
+    function createVehicleInstance(modelId, cityId) {
+      const m = getModel(modelId);
+      return {
+        uid: "veh_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+        modelId: m.id,
+        name: m.name,
+        category: m.category,
+        pallets: m.pallets,
+        speed: m.speed,
+        maxRange: m.maxRange,
+        tank: m.tank,
+        fuel: m.tank,
+        consumption: m.consumption,
+        condition: 100,
+        cityId: cityId,
+        status: "idle", // 'idle' | 'transit' | 'empty_transit' | 'contract' | 'broken'
+        job: null,
+        contractId: null
+      };
+    }
+
+    function startNewGame() {
+      const companyName = document.getElementById("company-name").value.trim() || "Transportes Ibéricos S.L.";
+      const startCityId = document.getElementById("start-city").value;
+      const startVehId = document.getElementById("start-vehicle").value;
+      const model = getModel(startVehId);
+
+      const initialCapital = 38000;
+      const firstVeh = createVehicleInstance(startVehId, startCityId);
+
+      state = {
+        schemaVersion: SAVE_SCHEMA_VERSION,
+        appVersion: APP_VERSION,
+        companyName,
+        hqCityId: startCityId,
+        money: initialCapital - model.price,
+        gameMinutes: 8 * 60, // Día 1 08:00
+        speed: 1,
+        fleet: [firstVeh],
+        marketRoutes: [],
+        activeContracts: [],
+        lastRefreshRealMs: 0,
+        claimedAchievements: [],
+        stats: {
+          deliveries: 0,
+          contractsSigned: 0,
+          intlCompleted: 0,
+          totalEarned: 0
+        }
+      };
+
+      selectedCityId = startCityId;
+      generateAllMarketRoutes(true);
+      saveGame();
+      enterGame();
+      showToast(`¡Empresa ${companyName} fundada en ${getCity(startCityId).name}!`, "var(--green)");
+    }
+
+    function continueSavedGame() {
+      const loaded = loadAndMigrateSave();
+      if (loaded) {
+        state = loaded;
+        selectedCityId = state.hqCityId || "MAD";
+        enterGame();
+        showToast("Partida cargada correctamente.", "var(--green)");
+      }
+    }
+
+    function enterGame() {
+      document.getElementById("setup-screen").style.display = "none";
+      document.getElementById("game-screen").style.display = "flex";
+      document.getElementById("ui-company-name").textContent = state.companyName;
+      document.getElementById("ui-version-tag").textContent = "v" + APP_VERSION;
+
+      populateFilterSelects();
+      updateSpeedButtons();
+      resizeCanvas();
+      resetMapView();
+      renderAll();
+    }
+
+    // Generación garantizada de rutas:
+    // - Locales: dentro de cada ciudad (empresas/paquetería), programadas y especiales
+    // - Nacionales: SIEMPRE rutas desde todos los puntos de España hasta otro punto de España y viceversa
+    // - Internacionales: corredores europeos programados y especiales
+    function generateAllMarketRoutes(force = false) {
+      const routes = [];
+      const currentDay = Math.floor(state.gameMinutes / 1440) + 1;
+      const esCities = CITIES.filter(c => c.region === "ES");
+      const euCities = CITIES.filter(c => c.region === "EU");
+
+      // 1. LOCALES (en todas las ciudades de España y Europa: programadas + especiales)
+      CITIES.forEach(city => {
+        // 2 rutas locales programadas por ciudad
+        for (let i = 0; i < 2; i++) {
+          const client = LOCAL_CLIENTS[(city.name.length + i * 3) % LOCAL_CLIENTS.length];
+          const pallets = i === 0 ? 3 : 6;
+          const kmDay = 35 + i * 20;
+          const durationDays = 5 + ((city.name.length + i) % 8);
+          const dailyPay = Math.round(160 + pallets * 24 + kmDay * 1.4);
+          const totalPay = dailyPay * durationDays;
+          const penalty = Math.round(dailyPay * 2.2);
+
+          routes.push({
+            id: `loc_prog_${city.id}_${i}_${Date.now()}`,
+            scope: "local",
+            type: "scheduled",
+            originId: city.id,
+            destId: city.id,
+            distanceKm: kmDay,
+            pallets,
+            cargo: `Reparto urbano · ${client}`,
+            startDay: currentDay,
+            endDay: currentDay + durationDays,
+            durationDays,
+            dailyPay,
+            totalPay,
+            penalty
+          });
+        }
+
+        // 2 portes locales especiales por ciudad
+        for (let i = 0; i < 2; i++) {
+          const client = LOCAL_CLIENTS[(city.name.length + i * 5 + 1) % LOCAL_CLIENTS.length];
+          const pallets = i === 0 ? 3 : 8;
+          const km = 28 + i * 22;
+          const pay = Math.round(145 + pallets * 28 + km * 1.8);
+
+          routes.push({
+            id: `loc_esp_${city.id}_${i}_${Date.now()}`,
+            scope: "local",
+            type: "special",
+            originId: city.id,
+            destId: city.id,
+            distanceKm: km,
+            pallets,
+            cargo: `Urgente local · ${client}`,
+            pay
+          });
+        }
+      });
+
+      // 2. NACIONALES (Garantizando ida y vuelta desde cada punto de España hacia múltiples puntos de España)
+      esCities.forEach((orig, idx) => {
+        // Garantizar conexiones bidireccionales cubriendo todas las ciudades españolas
+        for (let step = 1; step <= 4; step++) {
+          const dest = esCities[(idx + step * 3) % esCities.length];
+          if (orig.id === dest.id) continue;
+          const dist = calcDistanceKm(orig, dest);
+
+          // Ruta Nacional Programada (ida)
+          const palletsP = dist < 350 ? 5 : (dist < 650 ? 14 : 20);
+          const durationDays = 6 + ((idx + step) % 9);
+          const dailyPay = Math.round(240 + dist * 0.68 + palletsP * 14);
+          routes.push({
+            id: `nat_prog_${orig.id}_${dest.id}_${step}_${Date.now()}`,
+            scope: "national",
+            type: "scheduled",
+            originId: orig.id,
+            destId: dest.id,
+            distanceKm: dist,
+            pallets: palletsP,
+            cargo: CARGO_TYPES[(idx + step) % CARGO_TYPES.length],
+            startDay: currentDay,
+            endDay: currentDay + durationDays,
+            durationDays,
+            dailyPay,
+            totalPay: dailyPay * durationDays,
+            penalty: Math.round(dailyPay * 2.5)
+          });
+
+          // Ruta Nacional Programada (vuelta garantizada)
+          routes.push({
+            id: `nat_prog_ret_${dest.id}_${orig.id}_${step}_${Date.now()}`,
+            scope: "national",
+            type: "scheduled",
+            originId: dest.id,
+            destId: orig.id,
+            distanceKm: dist,
+            pallets: palletsP,
+            cargo: CARGO_TYPES[(idx + step + 2) % CARGO_TYPES.length],
+            startDay: currentDay,
+            endDay: currentDay + durationDays,
+            durationDays,
+            dailyPay,
+            totalPay: dailyPay * durationDays,
+            penalty: Math.round(dailyPay * 2.5)
+          });
+
+          // Transporte Especial Nacional (ida y vuelta)
+          const palletsE = dist < 320 ? 4 : (dist < 600 ? 8 : 24);
+          const payE = Math.round(260 + dist * 1.15 + palletsE * 22);
+
+          routes.push({
+            id: `nat_esp_${orig.id}_${dest.id}_${step}_${Date.now()}`,
+            scope: "national",
+            type: "special",
+            originId: orig.id,
+            destId: dest.id,
+            distanceKm: dist,
+            pallets: palletsE,
+            cargo: `Especial · ${CARGO_TYPES[(idx + step + 1) % CARGO_TYPES.length]}`,
+            pay: payE
+          });
+
+          routes.push({
+            id: `nat_esp_ret_${dest.id}_${orig.id}_${step}_${Date.now()}`,
+            scope: "national",
+            type: "special",
+            originId: dest.id,
+            destId: orig.id,
+            distanceKm: dist,
+            pallets: palletsE,
+            cargo: `Especial · ${CARGO_TYPES[(idx + step + 3) % CARGO_TYPES.length]}`,
+            pay: payE
+          });
+        }
+      });
+
+      // 3. INTERNACIONALES (España <-> Europa y entre grandes hubs europeos)
+      const hubsES = esCities.slice(0, 8);
+      hubsES.forEach((orig, idx) => {
+        for (let k = 0; k < 3; k++) {
+          const dest = euCities[(idx * 2 + k * 5) % euCities.length];
+          const dist = calcDistanceKm(orig, dest);
+          const palletsP = dist < 1100 ? 14 : 30;
+          const durationDays = 8 + ((idx + k) % 10);
+          const dailyPay = Math.round(480 + dist * 0.72 + palletsP * 18);
+
+          // Programada ES -> EU y EU -> ES
+          routes.push({
+            id: `int_prog_${orig.id}_${dest.id}_${k}_${Date.now()}`,
+            scope: "international",
+            type: "scheduled",
+            originId: orig.id,
+            destId: dest.id,
+            distanceKm: dist,
+            pallets: palletsP,
+            cargo: `Corredor Intl · ${CARGO_TYPES[(idx + k) % CARGO_TYPES.length]}`,
+            startDay: currentDay,
+            endDay: currentDay + durationDays,
+            durationDays,
+            dailyPay,
+            totalPay: dailyPay * durationDays,
+            penalty: Math.round(dailyPay * 3)
+          });
+
+          routes.push({
+            id: `int_prog_ret_${dest.id}_${orig.id}_${k}_${Date.now()}`,
+            scope: "international",
+            type: "scheduled",
+            originId: dest.id,
+            destId: orig.id,
+            distanceKm: dist,
+            pallets: palletsP,
+            cargo: `Importación · ${CARGO_TYPES[(idx + k + 1) % CARGO_TYPES.length]}`,
+            startDay: currentDay,
+            endDay: currentDay + durationDays,
+            durationDays,
+            dailyPay,
+            totalPay: dailyPay * durationDays,
+            penalty: Math.round(dailyPay * 3)
+          });
+
+          // Transporte Especial Internacional
+          const payE = Math.round(650 + dist * 1.35 + palletsP * 26);
+          routes.push({
+            id: `int_esp_${orig.id}_${dest.id}_${k}_${Date.now()}`,
+            scope: "international",
+            type: "special",
+            originId: orig.id,
+            destId: dest.id,
+            distanceKm: dist,
+            pallets: palletsP,
+            cargo: `Carga Especial Intl · ${CARGO_TYPES[(idx + k + 2) % CARGO_TYPES.length]}`,
+            pay: payE
+          });
+        }
+      });
+
+      state.marketRoutes = routes;
+      if (force) {
+        state.lastRefreshRealMs = Date.now();
+      }
+    }
+
+    function refreshRoutesManual() {
+      const now = Date.now();
+      const cooldownMs = 5 * 60 * 1000; // 5 minutos
+      const elapsed = now - (state.lastRefreshRealMs || 0);
+      if (elapsed < cooldownMs) {
+        const remSec = Math.ceil((cooldownMs - elapsed) / 1000);
+        const min = Math.floor(remSec / 60);
+        const sec = remSec % 60;
+        showToast(`Espera ${min}m ${sec}s para volver a refrescar rutas.`, "var(--red)");
+        return;
+      }
+      generateAllMarketRoutes(true);
+      saveGame();
+      renderRoutesMarket();
+      showToast("Mercado de rutas actualizado con nuevas ofertas.", "var(--green)");
+    }
+
+    function updateRefreshButtonCooldown() {
+      const btn = document.getElementById("btn-refresh-routes");
+      if (!btn || !state) return;
+      const cooldownMs = 5 * 60 * 1000;
+      const elapsed = Date.now() - (state.lastRefreshRealMs || 0);
+      if (elapsed >= cooldownMs) {
+        btn.disabled = false;
+        btn.textContent = "🔄 Refrescar rutas (Disponible)";
+      } else {
+        btn.disabled = true;
+        const remSec = Math.ceil((cooldownMs - elapsed) / 1000);
+        const min = String(Math.floor(remSec / 60)).padStart(2, "0");
+        const sec = String(remSec % 60).padStart(2, "0");
+        btn.textContent = `⏳ Refrescar en ${min}:${sec}`;
+      }
+    }
+
+    // Navegación
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".view-section").forEach(s => s.classList.remove("active"));
+      document.getElementById("tab-" + tab).classList.add("active");
+      if (tab === "map") resizeCanvas();
+      renderAll();
+    }
+
+    function setRouteScope(scope) {
+      routeScope = scope;
+      document.querySelectorAll(".route-scope-tabs .sub-btn").forEach(b => b.classList.toggle("active", b.dataset.scope === scope));
+      populateFilterSelects();
+      renderRoutesMarket();
+    }
+
+    function setRouteType(rtype) {
+      routeType = rtype;
+      document.querySelectorAll(".route-type-tabs .sub-btn").forEach(b => b.classList.toggle("type-active", b.dataset.rtype === rtype));
+      renderRoutesMarket();
+    }
+
+    function populateFilterSelects() {
+      const origSel = document.getElementById("filter-origin");
+      const destSel = document.getElementById("filter-dest");
+      const destLabel = document.getElementById("filter-dest-label");
+
+      let list = CITIES;
+      if (routeScope === "national") {
+        list = CITIES.filter(c => c.region === "ES");
+      }
+
+      const prevOrig = origSel.value || selectedCityId || "ALL";
+      origSel.innerHTML = `<option value="ALL">Todas las ciudades</option>` +
+        list.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+      if ([...origSel.options].some(o => o.value === prevOrig)) {
+        origSel.value = prevOrig;
+      }
+
+      if (routeScope === "local") {
+        destSel.style.display = "none";
+        destLabel.style.display = "none";
+      } else {
+        destSel.style.display = "inline-block";
+        destLabel.style.display = "inline-block";
+        const prevDest = destSel.value || "ALL";
+        destSel.innerHTML = `<option value="ALL">Cualquier destino</option>` +
+          CITIES.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+        if ([...destSel.options].some(o => o.value === prevDest)) {
+          destSel.value = prevDest;
+        }
+      }
+
+      const dealerCity = document.getElementById("dealer-city-select");
+      if (dealerCity && dealerCity.options.length === 0) {
+        dealerCity.innerHTML = CITIES.map(c => `<option value="${c.id}">${c.name} (${c.country})</option>`).join("");
+        dealerCity.value = state.hqCityId;
+      }
+    }
+
+    // Asignación de rutas
+    function openAssignModal(routeId) {
+      const route = state.marketRoutes.find(r => r.id === routeId);
+      if (!route) return;
+
+      const eligible = state.fleet.filter(v =>
+        v.status === "idle" &&
+        v.cityId === route.originId &&
+        v.pallets >= route.pallets &&
+        v.maxRange >= route.distanceKm &&
+        v.condition > 15
+      );
+
+      const orig = getCity(route.originId);
+      const dest = getCity(route.destId);
+
+      let html = `
+        <h3 style="margin-top:0; color:var(--accent);">Asignar vehículo</h3>
+        <p style="font-size:13px; color:#cbd5e1;">
+          <strong>${route.cargo}</strong><br/>
+          Ruta: ${orig.name} → ${dest.name} (${route.distanceKm} km · ${route.pallets} palés)
+        </p>
+      `;
+
+      if (route.type === "scheduled") {
+        html += `
+          <div style="background:var(--panel-2); padding:10px; border-radius:10px; font-size:12px; margin-bottom:12px; border:1px solid var(--border);">
+            📅 Vigencia: <strong>Día ${route.startDay} al Día ${route.endDay}</strong> (${route.durationDays} días)<br/>
+            💶 Pago diario: <strong style="color:#34d399;">${formatMoney(route.dailyPay)}/día</strong> (Total: ${formatMoney(route.totalPay)})<br/>
+            ⚠️ Cláusula de ruptura anticipada: <strong style="color:#f87171;">${formatMoney(route.penalty)}</strong>
+          </div>
+        `;
+      }
+
+      if (eligible.length === 0) {
+        html += `
+          <p style="color:#fca5a5; font-size:13px;">
+            No tienes ningún vehículo libre en <strong>${orig.name}</strong> con capacidad ≥ ${route.pallets} palés, alcance ≥ ${route.distanceKm} km y estado mecánico > 15%.
+          </p>
+          <p style="color:var(--muted); font-size:12px;">
+            Consejo: Puedes enviar un vehículo libre en vacío hacia ${orig.name} desde la pestaña "Mi Flota" o comprar uno nuevo en el concesionario.
+          </p>
+        `;
+      } else {
+        html += `<div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">`;
+        eligible.forEach(v => {
+          const fuelNeeded = (route.distanceKm / 100) * v.consumption;
+          const enoughFuel = v.fuel >= fuelNeeded;
+          html += `
+            <div style="background:var(--panel-2); border:1px solid var(--border); padding:10px; border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div style="font-size:12px;">
+                <strong>${v.name}</strong> (${v.pallets} palés)<br/>
+                Combustible: ${Math.round(v.fuel)}/${v.tank} L ${enoughFuel ? "" : "<span style='color:#f87171;'>(Bajo: reposta antes)</span>"} · Estado: ${Math.round(v.condition)}%
+              </div>
+              <button class="btn btn-primary btn-sm" ${enoughFuel ? "" : "disabled"} onclick="confirmAssignRoute('${route.id}', '${v.uid}')">
+                Asignar
+              </button>
+            </div>
+          `;
+        });
+        html += `</div>`;
+      }
+
+      html += `<button class="btn btn-secondary" style="width:100%;" onclick="closeModal()">Cerrar</button>`;
+      document.getElementById("action-modal-content").innerHTML = html;
+      document.getElementById("action-modal").style.display = "flex";
+    }
+
+    function confirmAssignRoute(routeId, vehicleUid) {
+      const rIdx = state.marketRoutes.findIndex(r => r.id === routeId);
+      const veh = state.fleet.find(v => v.uid === vehicleUid);
+      if (rIdx === -1 || !veh) return;
+
+      const route = state.marketRoutes[rIdx];
+      state.marketRoutes.splice(rIdx, 1);
+
+      if (route.type === "special") {
+        const travelHours = Math.max(1, route.distanceKm / veh.speed);
+        const totalMins = Math.round(travelHours * 60);
+        veh.status = "transit";
+        veh.job = {
+          kind: "special",
+          title: route.cargo,
+          originId: route.originId,
+          destId: route.destId,
+          distanceKm: route.distanceKm,
+          pay: route.pay,
+          scope: route.scope,
+          elapsedMins: 0,
+          totalMins
+        };
+        showToast(`${veh.name} ha salido con porte especial hacia ${getCity(route.destId).name}.`, "var(--green)");
+      } else {
+        // Ruta programada
+        const currentDay = Math.floor(state.gameMinutes / 1440) + 1;
+        const contract = {
+          id: "ctr_" + Date.now(),
+          vehicleUid: veh.uid,
+          scope: route.scope,
+          cargo: route.cargo,
+          originId: route.originId,
+          destId: route.destId,
+          distanceKm: route.distanceKm,
+          pallets: route.pallets,
+          startDay: currentDay,
+          endDay: currentDay + route.durationDays,
+          durationDays: route.durationDays,
+          dailyPay: route.dailyPay,
+          totalPay: route.totalPay,
+          penalty: route.penalty,
+          lastPaidDay: currentDay,
+          daysPaid: 0
+        };
+        state.activeContracts.push(contract);
+        state.stats.contractsSigned++;
+        veh.status = "contract";
+        veh.contractId = contract.id;
+        showToast(`Contrato programado firmado: ${formatMoney(contract.dailyPay)}/día.`, "var(--purple)");
+      }
+
+      closeModal();
+      saveGame();
+      renderAll();
+    }
+
+    function cancelScheduledContract(contractId) {
+      const idx = state.activeContracts.findIndex(c => c.id === contractId);
+      if (idx === -1) return;
+      const ctr = state.activeContracts[idx];
+
+      if (state.money < ctr.penalty) {
+        showToast(`Saldo insuficiente para pagar la cláusula de ruptura (${formatMoney(ctr.penalty)}).`, "var(--red)");
+        return;
+      }
+
+      state.money -= ctr.penalty;
+      const veh = state.fleet.find(v => v.uid === ctr.vehicleUid);
+      if (veh) {
+        veh.status = "idle";
+        veh.contractId = null;
+        veh.cityId = ctr.originId;
+      }
+      state.activeContracts.splice(idx, 1);
+      saveGame();
+      renderAll();
+      showToast(`Contrato rescindido. Penalización abonada: -${formatMoney(ctr.penalty)}.`, "var(--red)");
+    }
+
+    // Repostaje y Taller manuales
+    function refuelVehicle(uid) {
+      const v = state.fleet.find(x => x.uid === uid);
+      if (!v || (v.status !== "idle" && v.status !== "contract")) return;
+      const city = getCity(v.cityId);
+      const litersNeeded = Math.max(0, v.tank - v.fuel);
+      if (litersNeeded < 1) {
+        showToast("El depósito ya está lleno.");
+        return;
+      }
+      const cost = Math.round(litersNeeded * city.fuelPrice);
+      if (state.money < cost) {
+        showToast(`No tienes saldo suficiente para repostar (${formatMoney(cost)}).`, "var(--red)");
+        return;
+      }
+      state.money -= cost;
+      v.fuel = v.tank;
+      saveGame();
+      renderAll();
+      showToast(`${v.name} repostado en ${city.name} (-${formatMoney(cost)}).`, "var(--green)");
+    }
+
+    function repairVehicle(uid) {
+      const v = state.fleet.find(x => x.uid === uid);
+      if (!v || v.status === "transit" || v.status === "empty_transit") return;
+      const wear = Math.max(0, 100 - v.condition);
+      if (wear < 1) {
+        showToast("El vehículo está en perfecto estado (100%).");
+        return;
+      }
+      const model = getModel(v.modelId);
+      const cost = Math.round((wear / 100) * model.price * 0.14 + (v.status === "broken" ? 450 : 0));
+      if (state.money < cost) {
+        showToast(`Saldo insuficiente para taller (${formatMoney(cost)}).`, "var(--red)");
+        return;
+      }
+      state.money -= cost;
+      v.condition = 100;
+      if (v.status === "broken") {
+        v.status = v.contractId ? "contract" : "idle";
+      }
+      saveGame();
+      renderAll();
+      showToast(`${v.name} puesto a punto al 100% (-${formatMoney(cost)}).`, "var(--green)");
+    }
+
+    // Mover vehículo en vacío
+    function openEmptyMoveModal(uid) {
+      const v = state.fleet.find(x => x.uid === uid);
+      if (!v || v.status !== "idle") return;
+      const orig = getCity(v.cityId);
+
+      const reachable = CITIES.filter(c => c.id !== orig.id && calcDistanceKm(orig, c) <= v.maxRange);
+      let html = `
+        <h3 style="margin-top:0; color:var(--accent);">Traslado en vacío: ${v.name}</h3>
+        <p style="font-size:13px; color:var(--muted);">Origen actual: <strong>${orig.name}</strong> · Combustible: ${Math.round(v.fuel)}/${v.tank} L</p>
+        <div class="form-group">
+          <label>Ciudad de destino (dentro de su autonomía de ${v.maxRange} km)</label>
+          <select id="empty-dest-select">
+            ${reachable.map(c => {
+              const d = calcDistanceKm(orig, c);
+              return `<option value="${c.id}">${c.name} (${c.country}) — ${d} km</option>`;
+            }).join("")}
+          </select>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-primary" style="flex:1;" onclick="confirmEmptyMove('${v.uid}')">Iniciar traslado</button>
+          <button class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+        </div>
+      `;
+      document.getElementById("action-modal-content").innerHTML = html;
+      document.getElementById("action-modal").style.display = "flex";
+    }
+
+    function confirmEmptyMove(uid) {
+      const v = state.fleet.find(x => x.uid === uid);
+      const destId = document.getElementById("empty-dest-select").value;
+      if (!v || !destId) return;
+      const orig = getCity(v.cityId);
+      const dest = getCity(destId);
+      const dist = calcDistanceKm(orig, dest);
+      const fuelNeeded = (dist / 100) * v.consumption;
+
+      if (v.fuel < fuelNeeded) {
+        showToast("Combustible insuficiente para ese traslado. Reposta primero.", "var(--red)");
+        return;
+      }
+
+      const totalMins = Math.max(15, Math.round((dist / v.speed) * 60));
+      v.status = "empty_transit";
+      v.job = {
+        kind: "empty",
+        title: `Traslado en vacío a ${dest.name}`,
+        originId: orig.id,
+        destId: dest.id,
+        distanceKm: dist,
+        elapsedMins: 0,
+        totalMins
+      };
+      closeModal();
+      saveGame();
+      renderAll();
+      showToast(`${v.name} en ruta hacia ${dest.name}.`);
+    }
+
+    function buyVehicle(modelId) {
+      const m = getModel(modelId);
+      const cityId = document.getElementById("dealer-city-select").value || state.hqCityId;
+      if (state.money < m.price) {
+        showToast("Saldo insuficiente para adquirir este vehículo.", "var(--red)");
+        return;
+      }
+      state.money -= m.price;
+      const newVeh = createVehicleInstance(modelId, cityId);
+      state.fleet.push(newVeh);
+      saveGame();
+      renderAll();
+      showToast(`¡${m.name} incorporado a tu flota en ${getCity(cityId).name}!`, "var(--green)");
+    }
+
+    function closeModal() {
+      document.getElementById("action-modal").style.display = "none";
+    }
+
+    // Bucle de simulación: En x1, 1 minuto real = 1 hora de juego (1 segundo real = 1 minuto de juego)
+    function setSpeed(s) {
+      state.speed = s;
+      updateSpeedButtons();
+    }
+
+    function updateSpeedButtons() {
+      document.querySelectorAll(".speed-btn").forEach(b => {
+        b.classList.toggle("active", Number(b.dataset.speed) === state.speed);
+      });
+    }
+
+    function tickSimulation(dtRealSec) {
+      if (!state || state.speed <= 0) return;
+      const deltaGameMins = dtRealSec * state.speed;
+      const prevDay = Math.floor(state.gameMinutes / 1440) + 1;
+      state.gameMinutes += deltaGameMins;
+      const currDay = Math.floor(state.gameMinutes / 1440) + 1;
+
+      // Avance de vehículos en tránsito
+      state.fleet.forEach(v => {
+        if ((v.status === "transit" || v.status === "empty_transit") && v.job) {
+          v.job.elapsedMins += deltaGameMins;
+          const frac = Math.min(1, deltaGameMins / v.job.totalMins);
+          const kmStep = v.job.distanceKm * frac;
+          v.fuel = Math.max(0, v.fuel - (kmStep / 100) * v.consumption);
+          v.condition = Math.max(5, v.condition - kmStep * 0.012);
+
+          if (v.job.elapsedMins >= v.job.totalMins) {
+            v.cityId = v.job.destId;
+            if (v.job.kind === "special") {
+              state.money += v.job.pay;
+              state.stats.deliveries++;
+              state.stats.totalEarned += v.job.pay;
+              if (v.job.scope === "international") state.stats.intlCompleted++;
+              showToast(`✅ Entrega completada en ${getCity(v.cityId).name}: +${formatMoney(v.job.pay)}`, "var(--green)");
+            } else {
+              showToast(`📍 ${v.name} llegó a ${getCity(v.cityId).name}.`);
+            }
+            v.status = "idle";
+            v.job = null;
+          }
+        }
+      });
+
+      // Liquidación diaria de Rutas Programadas al cambiar de día
+      if (currDay > prevDay) {
+        const daysPassed = currDay - prevDay;
+        for (let d = 0; d < daysPassed; d++) {
+          const evalDay = prevDay + d + 1;
+          for (let i = state.activeContracts.length - 1; i >= 0; i--) {
+            const ctr = state.activeContracts[i];
+            const veh = state.fleet.find(v => v.uid === ctr.vehicleUid);
+            if (!veh) continue;
+
+            const fuelNeeded = (ctr.distanceKm / 100) * veh.consumption;
+            if (veh.status === "broken") {
+              showToast(`⚠️ ${veh.name} averiado: no cobras hoy el contrato de ${getCity(ctr.originId).name}.`, "var(--red)");
+            } else if (veh.fuel < fuelNeeded) {
+              showToast(`⛽ ${veh.name} sin combustible suficiente para operar su ruta programada hoy.`, "var(--red)");
+            } else {
+              veh.fuel = Math.max(0, veh.fuel - fuelNeeded);
+              veh.condition = Math.max(5, veh.condition - ctr.distanceKm * 0.011);
+              if (veh.condition <= 12) {
+                veh.status = "broken";
+                showToast(`🔧 ¡Avería mecánica en ${veh.name}! Repáralo en taller.`, "var(--red)");
+              } else {
+                state.money += ctr.dailyPay;
+                state.stats.totalEarned += ctr.dailyPay;
+                ctr.daysPaid++;
+                if (ctr.scope === "international") state.stats.intlCompleted++;
+              }
+            }
+
+            if (evalDay >= ctr.endDay) {
+              veh.status = "idle";
+              veh.contractId = null;
+              state.activeContracts.splice(i, 1);
+              showToast(`🏁 Contrato programado finalizado con éxito (${ctr.cargo}).`, "var(--green)");
+            }
+          }
+        }
+      }
+
+      checkAchievements();
+    }
+
+    function checkAchievements() {
+      ACHIEVEMENTS_DEF.forEach(a => {
+        if (!state.claimedAchievements.includes(a.id) && a.check(state)) {
+          state.claimedAchievements.push(a.id);
+          state.money += a.reward;
+          showToast(`🏆 Logro: ${a.title} (+${formatMoney(a.reward)})`, "#fbbf24");
+        }
+      });
+    }
+
+    // Renderizado
+    function renderAll() {
+      if (!state) return;
+      document.getElementById("ui-money").textContent = formatMoney(state.money);
+      document.getElementById("ui-clock").textContent = formatGameDate(state.gameMinutes).text;
+      document.getElementById("ui-fleet-count").textContent = state.fleet.length;
+      document.getElementById("ui-active-contracts-count").textContent = state.activeContracts.length;
+
+      updateRefreshButtonCooldown();
+
+      if (currentTab === "map") {
+        drawMap();
+        renderCityInspector();
+        renderOpsSummary();
+      } else if (currentTab === "routes") {
+        renderRoutesMarket();
+      } else if (currentTab === "contracts") {
+        renderActiveContracts();
+      } else if (currentTab === "fleet") {
+        renderFleet();
+      } else if (currentTab === "dealer") {
+        renderDealer();
+      } else if (currentTab === "achievements") {
+        renderAchievements();
+      }
+    }
+
+    function renderCityInspector() {
+      const city = getCity(selectedCityId) || CITIES[0];
+      const stationed = state.fleet.filter(v => v.cityId === city.id && v.status !== "transit" && v.status !== "empty_transit");
+      const routesFromHere = state.marketRoutes.filter(r => r.originId === city.id).length;
+
+      document.getElementById("city-inspector").innerHTML = `
+        <h3>📍 ${city.name} <span class="badge ${city.region === "ES" ? "badge-es" : "badge-eu"}">${city.country}</span></h3>
+        <div style="font-size:13px; color:#cbd5e1; line-height:1.6;">
+          ⛽ Precio diésel local: <strong>${city.fuelPrice.toFixed(2)} €/L</strong><br/>
+          📦 Ofertas saliendo de aquí: <strong>${routesFromHere} rutas</strong><br/>
+          🚛 Vehículos en esta ciudad: <strong>${stationed.length}</strong>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:8px;">
+          <button class="btn btn-primary btn-sm" onclick="openCityRoutes('${city.id}')">Ver rutas desde ${city.name}</button>
+        </div>
+      `;
+    }
+
+    function openCityRoutes(cityId) {
+      selectedCityId = cityId;
+      const city = getCity(cityId);
+      routeScope = city.region === "ES" ? "national" : "international";
+      switchTab("routes");
+      setRouteScope(routeScope);
+      document.getElementById("filter-origin").value = cityId;
+      renderRoutesMarket();
+    }
+
+    function renderOpsSummary() {
+      const inTransit = state.fleet.filter(v => v.status === "transit" || v.status === "empty_transit").length;
+      const onContract = state.fleet.filter(v => v.status === "contract").length;
+      const idle = state.fleet.filter(v => v.status === "idle").length;
+      const dailyIncome = state.activeContracts.reduce((acc, c) => acc + c.dailyPay, 0);
+
+      document.getElementById("ops-summary").innerHTML = `
+        • Sede central: <strong>${getCity(state.hqCityId).name}</strong><br/>
+        • Flota total: <strong>${state.fleet.length}</strong> (${idle} libres · ${onContract} en contrato · ${inTransit} en ruta)<br/>
+        • Ingreso diario programado estimado: <strong style="color:#34d399;">${formatMoney(dailyIncome)}/día</strong><br/>
+        • Portes especiales completados: <strong>${state.stats.deliveries}</strong>
+      `;
+    }
+
+    function renderRoutesMarket() {
+      const origFilter = document.getElementById("filter-origin").value;
+      const destFilter = document.getElementById("filter-dest").value;
+
+      let filtered = state.marketRoutes.filter(r => r.scope === routeScope && r.type === routeType);
+      if (origFilter && origFilter !== "ALL") {
+        filtered = filtered.filter(r => r.originId === origFilter);
+      }
+      if (routeScope !== "local" && destFilter && destFilter !== "ALL") {
+        filtered = filtered.filter(r => r.destId === destFilter);
+      }
+
+      const container = document.getElementById("routes-list");
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="card"><p style="color:var(--muted); margin:0;">No hay rutas con ese filtro exacto. Prueba cambiar origen/destino o pulsa "Refrescar rutas".</p></div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.slice(0, 60).map(r => {
+        const orig = getCity(r.originId);
+        const dest = getCity(r.destId);
+        const isLocal = r.originId === r.destId;
+
+        if (r.type === "scheduled") {
+          return `
+            <div class="item-card">
+              <div>
+                <div class="item-header">
+                  <strong style="font-size:14px;">${isLocal ? `🏙️ ${orig.name} (Urbano)` : `${orig.name} → ${dest.name}`}</strong>
+                  <span class="badge badge-prog">Programada · ${r.durationDays}d</span>
+                </div>
+                <div style="font-size:12px; color:var(--muted); margin-top:4px;">
+                  ${r.cargo} · ${r.distanceKm} km/día · Req: <strong>${r.pallets} palés</strong>
+                </div>
+                <div style="font-size:12px; color:#cbd5e1; margin-top:8px; background:var(--panel-2); padding:8px; border-radius:8px;">
+                  📅 Inicio: <strong>Día ${r.startDay}</strong> · Fin: <strong>Día ${r.endDay}</strong><br/>
+                  💶 Diario: <strong style="color:#34d399;">${formatMoney(r.dailyPay)}/día</strong> · Total: <strong>${formatMoney(r.totalPay)}</strong><br/>
+                  ⚠️ Cláusula ruptura: <strong style="color:#f87171;">${formatMoney(r.penalty)}</strong>
+                </div>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="openAssignModal('${r.id}')">Firmar y asignar</button>
+            </div>
+          `;
+        } else {
+          return `
+            <div class="item-card">
+              <div>
+                <div class="item-header">
+                  <strong style="font-size:14px;">${isLocal ? `🏙️ ${orig.name} (Local)` : `${orig.name} → ${dest.name}`}</strong>
+                  <span class="badge badge-esp">Especial</span>
+                </div>
+                <div style="font-size:12px; color:var(--muted); margin-top:4px;">
+                  ${r.cargo} · ${r.distanceKm} km · Req: <strong>${r.pallets} palés</strong>
+                </div>
+                <div style="font-size:14px; font-weight:800; color:#34d399; margin-top:10px;">
+                  Pago al entregar: ${formatMoney(r.pay)}
+                </div>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="openAssignModal('${r.id}')">Asignar porte</button>
+            </div>
+          `;
+        }
+      }).join("");
+    }
+
+    function renderActiveContracts() {
+      const container = document.getElementById("active-contracts-list");
+      if (state.activeContracts.length === 0) {
+        container.innerHTML = `<div class="card"><p style="color:var(--muted); margin:0;">No tienes rutas programadas activas. Puedes firmarlas desde "Mercado de Rutas → Rutas Programadas".</p></div>`;
+        return;
+      }
+
+      container.innerHTML = state.activeContracts.map(c => {
+        const orig = getCity(c.originId);
+        const dest = getCity(c.destId);
+        const veh = state.fleet.find(v => v.uid === c.vehicleUid);
+        return `
+          <div class="item-card">
+            <div>
+              <div class="item-header">
+                <strong>${orig.id === dest.id ? `${orig.name} (Local)` : `${orig.name} → ${dest.name}`}</strong>
+                <span class="badge badge-prog">Día ${c.startDay} → Día ${c.endDay}</span>
+              </div>
+              <div style="font-size:12px; color:var(--muted); margin-top:4px;">${c.cargo} · Vehículo: <strong>${veh ? veh.name : "N/A"}</strong></div>
+              <div style="font-size:12px; margin-top:8px; line-height:1.6;">
+                💶 Pago diario: <strong style="color:#34d399;">${formatMoney(c.dailyPay)}/día</strong> (Total contrato: ${formatMoney(c.totalPay)})<br/>
+                ⚠️ Cláusula de ruptura anticipada: <strong style="color:#f87171;">${formatMoney(c.penalty)}</strong>
+              </div>
+            </div>
+            <button class="btn btn-red btn-sm" onclick="cancelScheduledContract('${c.id}')">
+              Romper contrato (-${formatMoney(c.penalty)})
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderFleet() {
+      const container = document.getElementById("fleet-list");
+      container.innerHTML = state.fleet.map(v => {
+        const city = getCity(v.cityId);
+        const model = getModel(v.modelId);
+        const fuelPct = Math.round((v.fuel / v.tank) * 100);
+        const condPct = Math.round(v.condition);
+        const refuelCost = Math.round(Math.max(0, v.tank - v.fuel) * city.fuelPrice);
+        const repairCost = Math.round(((100 - v.condition) / 100) * model.price * 0.14 + (v.status === "broken" ? 450 : 0));
+
+        let statusText = `🟢 Disponible en ${city.name}`;
+        let transitBar = "";
+        if (v.status === "transit" || v.status === "empty_transit") {
+          const pct = Math.min(100, Math.round((v.job.elapsedMins / v.job.totalMins) * 100));
+          statusText = `🚚 En ruta hacia ${getCity(v.job.destId).name} (${pct}%)`;
+          transitBar = `<div class="progress-bar" style="margin-top:6px;"><div class="progress-fill" style="width:${pct}%; background:var(--blue);"></div></div>`;
+        } else if (v.status === "contract") {
+          statusText = `📑 Operando ruta programada en ${city.name}`;
+        } else if (v.status === "broken") {
+          statusText = `🔧 Averiado en ${city.name} (Requiere taller)`;
+        }
+
+        const inRoute = v.status === "transit" || v.status === "empty_transit";
+
+        return `
+          <div class="item-card">
+            <div>
+              <div class="item-header">
+                <strong>${v.name}</strong>
+                <span class="badge">${v.category}</span>
+              </div>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">
+                Capacidad: ${v.pallets} palés · Vel: ${v.speed} km/h · Alcance: ${v.maxRange} km
+              </div>
+              <div style="font-size:12px; margin-top:8px; font-weight:600;">${statusText}</div>
+              ${transitBar}
+
+              <div style="margin-top:10px; font-size:12px;">
+                <div style="display:flex; justify-content:space-between;">
+                  <span>⛽ Combustible: ${Math.round(v.fuel)} / ${v.tank} L</span>
+                  <span>${fuelPct}%</span>
+                </div>
+                <div class="progress-bar" style="margin:4px 0 8px;">
+                  <div class="progress-fill" style="width:${fuelPct}%; background:${fuelPct < 25 ? "var(--red)" : "var(--green)"};"></div>
+                </div>
+
+                <div style="display:flex; justify-content:space-between;">
+                  <span>🛠️ Estado mecánico</span>
+                  <span>${condPct}%</span>
+                </div>
+                <div class="progress-bar" style="margin-top:4px;">
+                  <div class="progress-fill" style="width:${condPct}%; background:${condPct < 30 ? "var(--red)" : "var(--accent)"};"></div>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              <button class="btn btn-secondary btn-sm" ${inRoute || refuelCost <= 0 ? "disabled" : ""} onclick="refuelVehicle('${v.uid}')">
+                ⛽ Repostar (${formatMoney(refuelCost)})
+              </button>
+              <button class="btn btn-secondary btn-sm" ${inRoute || repairCost <= 0 ? "disabled" : ""} onclick="repairVehicle('${v.uid}')">
+                🛠️ Taller (${formatMoney(repairCost)})
+              </button>
+              <button class="btn btn-secondary btn-sm" ${v.status !== "idle" ? "disabled" : ""} onclick="openEmptyMoveModal('${v.uid}')">
+                🧭 Mover vacío
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderDealer() {
+      const cat = document.getElementById("dealer-cat-filter").value;
+      const list = cat === "ALL" ? VEHICLE_MODELS : VEHICLE_MODELS.filter(m => m.category === cat);
+
+      document.getElementById("dealer-list").innerHTML = list.map(m => `
+        <div class="item-card">
+          <div>
+            <div class="item-header">
+              <strong>${m.name}</strong>
+              <span class="badge">${m.category}</span>
+            </div>
+            <div style="font-size:12px; color:#cbd5e1; margin-top:8px; line-height:1.6;">
+              📦 Capacidad: <strong>${m.pallets} palés</strong><br/>
+              ⚡ Velocidad media: <strong>${m.speed} km/h</strong><br/>
+              🧭 Autonomía ruta: <strong>${m.maxRange} km</strong><br/>
+              ⛽ Depósito: <strong>${m.tank} L</strong> (${m.consumption} L/100km)
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+            <strong style="font-size:15px; color:#34d399;">${formatMoney(m.price)}</strong>
+            <button class="btn btn-primary btn-sm" ${state.money < m.price ? "disabled" : ""} onclick="buyVehicle('${m.id}')">
+              Comprar
+            </button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderAchievements() {
+      document.getElementById("achievements-list").innerHTML = ACHIEVEMENTS_DEF.map(a => {
+        const done = state.claimedAchievements.includes(a.id);
+        return `
+          <div class="item-card" style="border-color:${done ? "var(--green)" : "var(--border)"};">
+            <div>
+              <div class="item-header">
+                <strong>${done ? "✅" : "🔒"} ${a.title}</strong>
+                <span class="badge" style="color:#fbbf24;">+${formatMoney(a.reward)}</span>
+              </div>
+              <p style="font-size:12px; color:var(--muted); margin:8px 0 0;">${a.desc}</p>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Mapa esquemático interactivo (Zoom + Pan + Selección)
+    function resizeCanvas() {
+      const wrapper = document.getElementById("map-wrapper");
+      const canvas = document.getElementById("map-canvas");
+      if (!wrapper || !canvas) return;
+      canvas.width = wrapper.clientWidth;
+      canvas.height = wrapper.clientHeight;
+      drawMap();
+    }
+
+    function resetMapView() {
+      const canvas = document.getElementById("map-canvas");
+      if (!canvas) return;
+      mapTransform = {
+        scale: Math.min(canvas.width / 680, canvas.height / 520),
+        x: canvas.width * 0.5 - 420 * Math.min(canvas.width / 680, canvas.height / 520),
+        y: canvas.height * 0.5 - 480 * Math.min(canvas.width / 680, canvas.height / 520)
+      };
+      drawMap();
+    }
+
+    function zoomMap(factor) {
+      const canvas = document.getElementById("map-canvas");
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const newScale = Math.max(0.55, Math.min(3.5, mapTransform.scale * factor));
+      mapTransform.x = cx - (cx - mapTransform.x) * (newScale / mapTransform.scale);
+      mapTransform.y = cy - (cy - mapTransform.y) * (newScale / mapTransform.scale);
+      mapTransform.scale = newScale;
+      drawMap();
+    }
+
+    function drawMap() {
+      const canvas = document.getElementById("map-canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      ctx.translate(mapTransform.x, mapTransform.y);
+      ctx.scale(mapTransform.scale, mapTransform.scale);
+
+      // Cuadrícula esquemática
+      ctx.strokeStyle = "rgba(51, 65, 85, 0.25)";
+      ctx.lineWidth = 1 / mapTransform.scale;
+      for (let gx = 0; gx <= 900; gx += 50) {
+        ctx.beginPath(); ctx.moveTo(gx, 150); ctx.lineTo(gx, 750); ctx.stroke();
+      }
+      for (let gy = 150; gy <= 750; gy += 50) {
+        ctx.beginPath(); ctx.moveTo(100, gy); ctx.lineTo(850, gy); ctx.stroke();
+      }
+
+      // Carreteras esquemáticas
+      CONNECTIONS.forEach(([id1, id2]) => {
+        const c1 = getCity(id1);
+        const c2 = getCity(id2);
+        if (!c1 || !c2) return;
+        ctx.beginPath();
+        ctx.moveTo(c1.x, c1.y);
+        ctx.lineTo(c2.x, c2.y);
+        ctx.strokeStyle = (c1.region === "ES" && c2.region === "ES") ? "#475569" : "#1e3a8a";
+        ctx.lineWidth = 2.2 / mapTransform.scale;
+        ctx.stroke();
+      });
+
+      // Rutas activas en tránsito
+      if (state) {
+        state.fleet.forEach(v => {
+          if ((v.status === "transit" || v.status === "empty_transit") && v.job) {
+            const c1 = getCity(v.job.originId);
+            const c2 = getCity(v.job.destId);
+            const t = Math.min(1, v.job.elapsedMins / v.job.totalMins);
+            const vx = c1.x + (c2.x - c1.x) * t;
+            const vy = c1.y + (c2.y - c1.y) * t;
+
+            ctx.beginPath();
+            ctx.moveTo(c1.x, c1.y);
+            ctx.lineTo(c2.x, c2.y);
+            ctx.strokeStyle = "#f59e0b";
+            ctx.lineWidth = 3 / mapTransform.scale;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(vx, vy, 5 / mapTransform.scale, 0, Math.PI * 2);
+            ctx.fillStyle = "#fbbf24";
+            ctx.fill();
+          }
+        });
+      }
+
+      // Nodos de ciudades
+      CITIES.forEach(c => {
+        const isSelected = c.id === selectedCityId;
+        const isHQ = state && c.id === state.hqCityId;
+        const r = (isSelected ? 7.5 : 5.5) / mapTransform.scale;
+
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = isHQ ? "#10b981" : (c.region === "ES" ? "#f59e0b" : "#3b82f6");
+        ctx.fill();
+
+        if (isSelected) {
+          ctx.lineWidth = 2.5 / mapTransform.scale;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+        }
+
+        ctx.font = `${Math.max(10, 11 / mapTransform.scale)}px sans-serif`;
+        ctx.fillStyle = isSelected ? "#ffffff" : "#cbd5e1";
+        ctx.fillText(c.name, c.x + 8 / mapTransform.scale, c.y + 4 / mapTransform.scale);
+      });
+
+      ctx.restore();
+    }
+
+    function setupMapInteractions() {
+      const canvas = document.getElementById("map-canvas");
+
+      canvas.addEventListener("mousedown", e => {
+        isDraggingMap = true;
+        dragStart = { x: e.clientX - mapTransform.x, y: e.clientY - mapTransform.y };
+      });
+
+      window.addEventListener("mousemove", e => {
+        if (!isDraggingMap) return;
+        mapTransform.x = e.clientX - dragStart.x;
+        mapTransform.y = e.clientY - dragStart.y;
+        drawMap();
+      });
+
+      window.addEventListener("mouseup", () => { isDraggingMap = false; });
+
+      canvas.addEventListener("wheel", e => {
+        e.preventDefault();
+        zoomMap(e.deltaY < 0 ? 1.15 : 0.87);
+      }, { passive: false });
+
+      canvas.addEventListener("click", e => {
+        const rect = canvas.getBoundingClientRect();
+        const wx = (e.clientX - rect.left - mapTransform.x) / mapTransform.scale;
+        const wy = (e.clientY - rect.top - mapTransform.y) / mapTransform.scale;
+
+        let closest = null;
+        let bestDist = 22 / mapTransform.scale;
+        CITIES.forEach(c => {
+          const d = Math.hypot(c.x - wx, c.y - wy);
+          if (d < bestDist) {
+            bestDist = d;
+            closest = c;
+          }
+        });
+        if (closest) {
+          selectedCityId = closest.id;
+          drawMap();
+          renderCityInspector();
+        }
+      });
+
+      // Soporte táctil para iPhone / iPad (arrastrar + pellizco)
+      canvas.addEventListener("touchstart", e => {
+        if (e.touches.length === 1) {
+          isDraggingMap = true;
+          dragStart = { x: e.touches[0].clientX - mapTransform.x, y: e.touches[0].clientY - mapTransform.y };
+        } else if (e.touches.length === 2) {
+          isDraggingMap = false;
+          lastPinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      canvas.addEventListener("touchmove", e => {
+        if (e.touches.length === 1 && isDraggingMap) {
+          mapTransform.x = e.touches[0].clientX - dragStart.x;
+          mapTransform.y = e.touches[0].clientY - dragStart.y;
+          drawMap();
+        } else if (e.touches.length === 2) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          if (lastPinchDist > 0) {
+            zoomMap(dist / lastPinchDist);
+          }
+          lastPinchDist = dist;
+        }
+      }, { passive: true });
+    }
+
+    // Persistencia: localStorage con migración + Exportar/Importar JSON
+    function loadRawSave() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function loadAndMigrateSave() {
+      const data = loadRawSave();
+      if (!data) return null;
+      return migrateImportedOrSavedState(data);
+    }
+
+    function saveGame() {
+      if (!state) return;
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const ss = String(now.getSeconds()).padStart(2, "0");
+        document.getElementById("ui-save-status").textContent = `Guardado a las ${hh}:${mm}:${ss}`;
+      } catch (e) {
+        document.getElementById("ui-save-status").textContent = "Aviso: usa Exportar (.json) en modo local";
+      }
+    }
+
+    function manualSave() {
+      saveGame();
+      showToast("Partida guardada correctamente.", "var(--green)");
+    }
+
+    function exportGameJSON() {
+      if (!state) return;
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `eurocargo_tycoon_dia${Math.floor(state.gameMinutes / 1440) + 1}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Copia de seguridad .json descargada.", "var(--green)");
+    }
+
+    function migrateImportedOrSavedState(rawObj) {
+      if (!rawObj || typeof rawObj !== "object") return null;
+      // Si viene envuelto en { state: {...} } o { data: {...} }
+      const data = rawObj.state && typeof rawObj.state === "object" ? rawObj.state :
+                   (rawObj.data && typeof rawObj.data === "object" ? rawObj.data : rawObj);
+
+      const companyName = data.companyName || data.company || data.name || "Empresa Logística";
+      const hqCityId = data.hqCityId || data.hq || data.startCity || "MAD";
+      const rawFleet = Array.isArray(data.fleet) ? data.fleet : (Array.isArray(data.vehicles) ? data.vehicles : []);
+
+      const normalizedFleet = rawFleet.map((v, idx) => {
+        const model = getModel(v.modelId) || VEHICLE_MODELS.find(m => m.name === v.name) || VEHICLE_MODELS[0];
+        return {
+          uid: v.uid || v.id || ("veh_imp_" + idx + "_" + Date.now()),
+          modelId: model.id,
+          name: v.name || model.name,
+          category: v.category || model.category,
+          pallets: Number(v.pallets || model.pallets),
+          speed: Number(v.speed || model.speed),
+          maxRange: Number(v.maxRange || model.maxRange),
+          tank: Number(v.tank || model.tank),
+          fuel: v.fuel !== undefined ? Number(v.fuel) : Number(v.tank || model.tank),
+          consumption: Number(v.consumption || model.consumption),
+          condition: v.condition !== undefined ? Number(v.condition) : (v.health !== undefined ? Number(v.health) : 100),
+          cityId: getCity(v.cityId || v.location) ? (v.cityId || v.location) : hqCityId,
+          status: v.status === "transit" || v.status === "empty_transit" || v.status === "contract" || v.status === "broken" ? v.status : "idle",
+          job: v.job || null,
+          contractId: v.contractId || null
+        };
+      });
+
+      if (normalizedFleet.length === 0) {
+        normalizedFleet.push(createVehicleInstance("fp1", hqCityId));
+      }
+
+      return {
+        schemaVersion: SAVE_SCHEMA_VERSION,
+        appVersion: APP_VERSION,
+        companyName,
+        hqCityId: getCity(hqCityId) ? hqCityId : "MAD",
+        money: Number(data.money !== undefined ? data.money : (data.cash !== undefined ? data.cash : 18500)),
+        gameMinutes: Number(data.gameMinutes !== undefined ? data.gameMinutes : 480),
+        speed: Number(data.speed || 1),
+        fleet: normalizedFleet,
+        marketRoutes: Array.isArray(data.marketRoutes) ? data.marketRoutes : [],
+        activeContracts: Array.isArray(data.activeContracts) ? data.activeContracts : [],
+        lastRefreshRealMs: Number(data.lastRefreshRealMs || 0),
+        claimedAchievements: Array.isArray(data.claimedAchievements) ? data.claimedAchievements : [],
+        stats: Object.assign({ deliveries: 0, contractsSigned: 0, intlCompleted: 0, totalEarned: 0 }, data.stats || {})
+      };
+    }
+
+    function importGameJSON(event) {
+      const input = event.target;
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const migrated = migrateImportedOrSavedState(parsed);
+          if (!migrated) throw new Error("Formato no reconocido");
+          state = migrated;
+          selectedCityId = state.hqCityId || "MAD";
+          if (!state.marketRoutes.length) generateAllMarketRoutes(true);
+          saveGame();
+          enterGame();
+          showToast("Partida importada y restaurada con éxito.", "var(--green)");
+        } catch (err) {
+          alert("No se pudo leer el archivo JSON: " + err.message);
+          showToast("No se pudo importar el archivo JSON.", "var(--red)");
+        } finally {
+          input.value = "";
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Soporte PWA / App Web en iPhone + Detección de Actualizaciones
+    function openInstallHelp() {
+      document.getElementById("action-modal-content").innerHTML = `
+        <h3 style="margin-top:0; color:var(--accent);">📲 Instalar como App en iPhone</h3>
+        <ol style="font-size:13px; color:#cbd5e1; line-height:1.65; padding-left:18px;">
+          <li>Abre el enlace publicado de este juego en <strong>Safari</strong> en tu iPhone.</li>
+          <li>Pulsa el botón <strong>Compartir</strong> (cuadrado con flecha hacia arriba en la barra inferior).</li>
+          <li>Selecciona <strong>"Añadir a pantalla de inicio"</strong> y pulsa <strong>Añadir</strong>.</li>
+          <li>Se creará un icono en tu pantalla de inicio y se abrirá a pantalla completa como una app nativa.</li>
+        </ol>
+        <p style="font-size:12px; color:var(--muted);">
+          <strong>Sobre las actualizaciones:</strong> Cuando subas una nueva versión al enlace web, la app detectará el cambio automáticamente y te mostrará el botón <em>"Actualizar ahora"</em> en la parte superior sin borrar tu partida.
+        </p>
+        <button class="btn btn-primary" style="width:100%;" onclick="closeModal()">Entendido</button>
+      `;
+      document.getElementById("action-modal").style.display = "flex";
+    }
+
+    let swRegistration = null;
+
+    function initPWAAndUpdater() {
+      // Registro dinámico de Service Worker cuando se ejecuta desde HTTPS/localhost (ej. GitHub Pages)
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+        const swCode = `
+          const CACHE_NAME = "eurocargo-tycoon-v${APP_VERSION}";
+          self.addEventListener("install", event => {
+            self.skipWaiting();
+          });
+          self.addEventListener("activate", event => {
+            event.waitUntil(
+              caches.keys().then(keys =>
+                Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+              )
+            );
+            self.clients.claim();
+          });
+          self.addEventListener("fetch", event => {
+            if (event.request.method !== "GET") return;
+            event.respondWith(
+              fetch(event.request)
+                .then(res => {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+                  return res;
+                })
+                .catch(() => caches.match(event.request))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: "application/javascript" });
+        const swUrl = URL.createObjectURL(swBlob);
+
+        navigator.serviceWorker.register(swUrl).then(reg => {
+          swRegistration = reg;
+          reg.addEventListener("updatefound", () => {
+            const newWorker = reg.installing;
+            if (newWorker) {
+              newWorker.addEventListener("statechange", () => {
+                if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                  document.getElementById("update-banner").style.display = "flex";
+                }
+              });
+            }
+          });
+        }).catch(() => {});
+      }
+    }
+
+    function checkForUpdatesManual() {
+      if (swRegistration) {
+        swRegistration.update().then(() => {
+          showToast("Comprobación de actualización completada.");
+        }).catch(() => {
+          location.reload();
+        });
+      } else {
+        // Comprobación contra el servidor en modo web
+        fetch(location.href, { cache: "no-store" })
+          .then(r => r.text())
+          .then(html => {
+            const match = html.match(/const APP_VERSION = "([^"]+)"/);
+            if (match && match[1] !== APP_VERSION) {
+              document.getElementById("update-banner").style.display = "flex";
+            } else {
+              showToast(`Ya tienes la última versión instalada (v${APP_VERSION}).`, "var(--green)");
+            }
+          })
+          .catch(() => showToast(`Versión actual: v${APP_VERSION}`));
+      }
+    }
+
+    function applyAppUpdate() {
+      saveGame();
+      if ("caches" in window) {
+        caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).finally(() => {
+          location.reload(true);
+        });
+      } else {
+        location.reload(true);
+      }
+    }
+
+    // Arranque principal seguro
+    let appInitialized = false;
+    function bootApp() {
+      if (appInitialized) return;
+      appInitialized = true;
+      initSetupUI();
+      setupMapInteractions();
+      initPWAAndUpdater();
+
+      let lastTick = performance.now();
+      setInterval(() => {
+        const now = performance.now();
+        const dt = (now - lastTick) / 1000;
+        lastTick = now;
+        if (state) {
+          tickSimulation(dt);
+          renderAll();
+        }
+      }, 1000);
+
+      // Autoguardado periódico cada 6 segundos
+      setInterval(() => {
+        if (state) saveGame();
+      }, 6000);
+
+      window.addEventListener("resize", resizeCanvas);
+      window.addEventListener("beforeunload", () => {
+        if (state) saveGame();
+      });
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootApp);
+    } else {
+      bootApp();
+    }
+  </script>
+</body>
+</html>
